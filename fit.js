@@ -90,22 +90,57 @@ const Fit=(()=>{
     let t=null,p=null;
     return weights().map(x=>{if(t===null)t=x.w;else{const n=Math.max(1,Math.round((new Date(x.d)-new Date(p))/864e5));t+=(x.w-t)*(1-Math.pow(0.87,n))}p=x.d;return{d:x.d,w:x.w,t:r1(t)}});
   }
-  function calc(p,w){
+  const KG=7700;                          // kcal je kg Körpergewicht, üblicher Näherungswert
+  const dist=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5);
+  const lang=d=>new Date(d+'T00:00').toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'});
+  /* p.from/p.w0 halten den Startpunkt des Zeitplans fest, damit das Tagesziel kurz vor dem Datum nicht springt.
+     meas = aus eigenen Einträgen gemessener Verbrauch, ersetzt auf Wunsch die Formel. */
+  function calc(p,w,meas){
     const h=num(p.h),y=num(p.y),age=y?new Date().getFullYear()-y:0;
     if(!(w>0)||!(h>0)||!(age>0))return null;
-    const bmr=10*w+6.25*h-5*age+(p.sex==='m'?5:p.sex==='w'?-161:-78),tdee=bmr*num(p.act,1.45),bmi=w/Math.pow(h/100,2);
+    const m2=Math.pow(h/100,2),act=num(p.act,1.45),bmr=10*w+6.25*h-5*age+(p.sex==='m'?5:p.sex==='w'?-161:-78);
+    const useM=!!meas&&p.base==='daten',tdee=useM?meas.kcal:bmr*act,bmi=w/m2,gw=num(p.gw);
     const floor=p.sex==='m'?1500:p.sex==='w'?1200:1350,notes=[];
-    let target=tdee;
+    const std=Math.min(500,tdee*0.2),max=Math.max(0,Math.min(1000,w*0.01*KG/7,tdee-floor));
+    let def=0,plan=null;
     if(p.goal!=='halten'){
       if(age<18)notes.push('Unter 18 rechnet die App kein Defizit. Sprich zum Abnehmen mit einer Ärztin oder einem Arzt.');
       else if(bmi<20)notes.push('Dein Gewicht ist schon niedrig, deshalb rechnet die App kein Defizit.');
-      else{target=Math.min(tdee,Math.max(floor,tdee-Math.min(500,tdee*0.2)));if(num(p.gw)>0&&num(p.gw)/Math.pow(h/100,2)<18.5)notes.push('Dein Zielgewicht läge im Untergewicht. Wähle besser ein höheres Ziel.')}
+      else if(gw>0&&w<=gw)notes.push('Dein Zielgewicht ist erreicht. Jetzt geht es ums Halten.');
+      else{
+        def=Math.min(std,max);
+        const low=gw>0&&gw/m2<18.5;
+        if(low)notes.push('Dein Zielgewicht läge im Untergewicht. Wähle besser ein höheres Ziel.');
+        if(p.by&&!(gw>0))notes.push('Für ein Zieldatum brauche ich auch dein Zielgewicht.');
+        else if(p.by&&!low){
+          const from=p.from||today(),w0=num(p.w0)||w,days=dist(from,p.by),left=dist(today(),p.by);
+          if(left<1)notes.push('Dein Zieldatum ist vorbei. Wähle ein neues, bis dahin gilt ein moderates Defizit.');
+          else if(days>0&&w0>gw){
+            const need=(w0-gw)*KG/days;def=Math.min(need,max);
+            plan={from,w0,gw,by:p.by,days,need,rate:def*7/KG,ok:need<=max+.5};
+            if(!plan.ok){plan.real=def>0?addDays(today(),Math.ceil((w-gw)*KG/def)):'';notes.push(`Bis ${lang(p.by)} wären ${de(Math.round(need))} kcal Defizit pro Tag nötig. Das ist zu viel. Ich begrenze auf ${de(Math.round(def))} kcal${plan.real?`, damit erreichst du dein Ziel etwa am ${lang(plan.real)}`:''}.`)}
+            else if(def>tdee*.25)notes.push('Das ist ein sportlicher Plan. Mit etwas mehr Zeit hältst du ihn leichter durch.');
+          }
+        }
+      }
     }
-    const rd=n=>Math.round(n/50)*50;
-    return{tdee:rd(tdee),target:rd(target),floor,notes,prot:Math.round(1.6*Math.min(w,25*Math.pow(h/100,2))/5)*5};
+    return{bmr:Math.round(bmr),act,useM,tdee:Math.round(tdee),def:Math.round(def),target:Math.round(tdee)-Math.round(def),floor,notes,plan,prot:Math.round(1.6*Math.min(w,25*m2)/5)*5};
   }
   const curW=()=>{const t=trend();return t.length?t[t.length-1].t:0};
-  function goal(){const p=prof(),c=calc(p,curW()),m=num(p.man);return{kcal:m>0?Math.round(m):c?c.target:0,prot:c?c.prot:0,c,man:m>0}}
+  /* Echter Verbrauch der letzten 28 Tage: gegessen minus das, was der Gewichtstrend gespeichert oder abgebaut hat.
+     Nur mit genug Einträgen, sonst täuscht die Zahl. Heute zählt nicht, der Tag ist noch offen. */
+  function measured(p){
+    const end=addDays(today(),-1),ds=last(28,end),f=ds.filter(d=>(day(d).eat||[]).length),t=trend().filter(x=>x.d>=ds[0]&&x.d<=end);
+    const span=t.length>1?dist(t[0].d,t[t.length-1].d):0,res={days:f.length,weighs:t.length,ok:false};
+    if(f.length<21||t.length<8||span<18)return res;
+    const mx=t.reduce((s,x)=>s+dist(ds[0],x.d),0)/t.length,my=t.reduce((s,x)=>s+x.w,0)/t.length;
+    const sl=t.reduce((s,x)=>s+(dist(ds[0],x.d)-mx)*(x.w-my),0)/t.reduce((s,x)=>s+Math.pow(dist(ds[0],x.d)-mx,2),0);   // kg pro Tag
+    const k=f.reduce((s,d)=>s+sum(d).k,0)/f.length-sl*KG,c=calc(Object.assign({},p,{base:''}),curW());
+    if(!c||k<c.tdee*.65||k>c.tdee*1.4)return Object.assign(res,{odd:true});
+    return Object.assign(res,{ok:true,kcal:Math.round(k)});
+  }
+  function goal(){const p=prof(),me=measured(p),c=calc(p,curW(),me.ok?me:null),m=num(p.man);return{kcal:m>0?Math.round(m):c?c.target:0,prot:c?c.prot:0,c,man:m>0}}
+  const planW=(pl,d)=>pl.w0-(pl.w0-pl.gw)*clamp(dist(pl.from,d)/pl.days,0,1);
   const sum=d=>{
     const o=day(d),t={k:0,p:0,c:0,f:0};
     (o.eat||[]).forEach(e=>{const q=num(e.q,1);t.k+=num(e.k)*q;t.p+=num(e.p)*q;t.c+=num(e.c)*q;t.f+=num(e.f)*q});
@@ -228,6 +263,8 @@ const Fit=(()=>{
     h+=`<p class="fnote">${good.length?`<b>Lief gut:</b> ${good.join(', ')}.<br>`:''}<b>${any?'Fokus für die nächsten Tage:':'So geht es los:'}</b> ${foc}</p></div>`;
     h+=`<div class="sec"><h2>Gewicht</h2><span class="meta">letzte 90 Tage</span></div><div class="card fcard">${chart()}`;
     if(tr.length>1){const d=r1(tr[tr.length-1].t-tr[0].t),gw=num(p.gw),left=r1(tr[tr.length-1].t-gw);h+=`<p class="fnote">Seit dem Start: <b>${d>0?'+':d<0?'−':'±'}${de(Math.abs(d),1)} kg</b>${gw>0&&p.goal!=='halten'?left>0?`, noch ${de(left,1)} kg bis zum Ziel`:', Ziel erreicht':''}.</p>`}
+    if(g.c&&g.c.plan&&tr.length){const pl=g.c.plan,l=tr[tr.length-1],di=r1(l.t-planW(pl,l.d));
+      h+=`<p class="fnote"><b>Dein Plan:</b> ${de(pl.gw,1)} kg bis ${lang(pl.by)}. ${Math.abs(di)<=.3?'Du liegst genau im Plan.':di<0?`Du bist dem Plan ${de(-di,1)} kg voraus.`:`Du liegst ${de(di,1)} kg hinter dem Plan.`}</p>${di>.5?F('replan','Plan ab heute neu berechnen','btn'):''}`}
     h+=`</div>`;
     const usual=num(p.colaMl);
     h+=`<div class="sec"><h2>Nicht getrunkene Cola</h2></div><div class="card fcard">`;
@@ -241,7 +278,7 @@ const Fit=(()=>{
   }
   function moreHTML(){
     const g=goal(),w=who();
-    return `<div class="sec" style="margin-top:6px"><h2>Mein Kalorienbedarf</h2></div><div class="card"><b>${g.kcal?de(g.kcal)+' kcal pro Tag':'Noch nicht eingerichtet'}</b><p class="hint" style="margin:4px 0 0">${g.kcal?(g.man?'Von dir selbst festgelegt.':'Berechnet aus deinen Angaben und deinem Gewichtstrend.')+(g.c?` Zum Halten bräuchtest du etwa ${de(g.c.tdee)} kcal.`:''):'Die App rechnet ihn aus Größe, Gewicht, Alter und Aktivität. Du kannst den Wert jederzeit ändern.'}</p><p class="hint" style="margin:6px 0 0">${w===LOCAL?'Du bist nicht angemeldet. Der Wert gilt nur auf diesem Handy.':`Gilt nur für ${esc(w)}.`}</p>${F('open|profile',g.kcal?'Ziel und Angaben ändern':'Kalorienbedarf berechnen','btn main')}</div>`;
+    return `<div class="sec" style="margin-top:6px"><h2>Mein Kalorienbedarf</h2></div><div class="card"><b>${g.kcal?de(g.kcal)+' kcal pro Tag':'Noch nicht eingerichtet'}</b><p class="hint" style="margin:4px 0 0">${g.kcal?(g.man?'Von dir selbst festgelegt.':(g.c.useM?'Berechnet aus deinem gemessenen Verbrauch.':'Berechnet aus deinen Angaben und deinem Gewichtstrend.')+(g.c.plan?` Dein Ziel: ${de(g.c.plan.gw,1)} kg bis ${lang(g.c.plan.by)}.`:''))+(g.c?` Zum Halten bräuchtest du etwa ${de(g.c.tdee)} kcal.`:''):'Die App rechnet ihn aus Größe, Gewicht, Alter und Aktivität. Du kannst den Wert jederzeit ändern.'}</p><p class="hint" style="margin:6px 0 0">${w===LOCAL?'Du bist nicht angemeldet. Der Wert gilt nur auf diesem Handy.':`Gilt nur für ${esc(w)}.`}</p>${F('open|profile',g.kcal?'Ziel und Angaben ändern':'Kalorienbedarf berechnen','btn main')}</div>`;
   }
 
   /* ---------- Fenster ---------- */
@@ -299,8 +336,10 @@ const Fit=(()=>{
       h=`<p class="hint" style="margin:0">Nur für dich${who()===LOCAL?'':' ('+esc(who())+')'}. Andere sehen diese Angaben nicht.</p>
       <div class="lbl">Ziel</div><select id="fp-goal" aria-label="Ziel">${opts([['abnehmen','Abnehmen'],['halten','Gewicht halten']],p.goal||'abnehmen')}</select>
       <div class="two"><div><div class="lbl">Geschlecht</div><select id="fp-sex" aria-label="Geschlecht">${opts([['','Keine Angabe'],['m','Männlich'],['w','Weiblich']],p.sex||'')}</select></div><div>${inp('fp-y','Geburtsjahr',p.y?String(p.y):'','z. B. 1990')}</div><div>${inp('fp-h','Größe in cm',num(p.h)||'')}</div><div>${inp('fp-w','Gewicht in kg',w||'')}</div></div>
-      ${inp('fp-gw','Zielgewicht in kg (optional)',num(p.gw)||'')}
+      <div class="two"><div>${inp('fp-gw','Zielgewicht in kg',num(p.gw)||'')}</div><div><div class="lbl">Erreichen bis</div><input id="fp-by" type="date" value="${esc(p.by||'')}" min="${addDays(today(),7)}" aria-label="Zielgewicht erreichen bis"></div></div>
+      <div class="mpick">${[[8,'8 Wochen'],[12,'12 Wochen'],[26,'6 Monate'],[52,'1 Jahr'],[0,'Ohne Datum']].map(([w,n])=>F('by|'+w,n,'chip')).join('')}</div>
       <div class="lbl">Aktivität</div><select id="fp-act" aria-label="Aktivität">${opts(ACT,p.act||1.45)}</select>
+      ${baseHTML(p)}
       <div id="fp-calc" class="fcalc"></div>
       ${inp('fp-man','Eigener Wert in kcal (optional)',num(p.man)||'','leer = berechneter Wert')}
       <p class="hint" style="margin:8px 0 0">Schätzung für gesunde Erwachsene. In Schwangerschaft und Stillzeit, bei Diabetes, Essstörungen oder anderen Erkrankungen kläre dein Ziel bitte ärztlich.</p>
@@ -309,12 +348,23 @@ const Fit=(()=>{
     }
     B.innerHTML=h;if(k==='profile')calcView();
   }
+  function baseHTML(p){
+    const m=measured(p);
+    if(m.ok)return `<div class="lbl">Verbrauch</div><select id="fp-base" aria-label="Grundlage für den Verbrauch">${opts([['','Formel (Schätzung)'],['daten','Gemessen: '+de(m.kcal)+' kcal']],p.base||'')}</select><p class="hint" style="margin:6px 0 0">Gemessen aus ${m.days} Tagen Essen und ${m.weighs} Wiegungen. Das ist genauer als die Formel, wenn du alles eingetragen hast.</p>`;
+    return `<p class="hint" style="margin:10px 0 0">${m.odd?'Deine Einträge passen noch nicht zu deinem Gewichtsverlauf. Vermutlich fehlt Essen. Deshalb rechne ich mit der Formel.':`Noch genauer: Nach etwa 4 Wochen kann die App deinen echten Verbrauch messen. In den letzten 28 Tagen hast du ${m.days} von mindestens 21 Tagen Essen und ${m.weighs} von mindestens 8 Wiegungen eingetragen.`}</p>`;
+  }
   const val=id=>{const e=$(id);return e?e.value.trim():''},nv=(id,a,b)=>{const n=num(val(id));return n>=a&&n<=b?n:0};
-  const formProf=()=>({goal:val('fp-goal'),sex:val('fp-sex'),y:nv('fp-y',1900,new Date().getFullYear()-10),h:nv('fp-h',120,230),gw:nv('fp-gw',35,300),act:num(val('fp-act'),1.45),man:nv('fp-man',500,8000)});
+  const formProf=()=>({goal:val('fp-goal'),sex:val('fp-sex'),y:nv('fp-y',1900,new Date().getFullYear()-10),h:nv('fp-h',120,230),gw:nv('fp-gw',35,300),act:num(val('fp-act'),1.45),man:nv('fp-man',500,8000),by:/^\d{4}-\d\d-\d\d$/.test(val('fp-by'))?val('fp-by'):'',base:$('fp-base')?val('fp-base'):prof().base||''});
+  // Startpunkt des Zeitplans: nur bei neuem Ziel neu setzen
+  function anchor(p,w){const o=prof(),keep=p.by&&o.by===p.by&&num(o.gw)===p.gw&&o.goal===p.goal&&o.from&&num(o.w0)>0;return Object.assign(p,keep?{from:o.from,w0:o.w0}:p.by&&p.gw?{from:today(),w0:w}:{from:'',w0:0})}
   function calcView(){
-    const p=formProf(),c=calc(p,nv('fp-w',30,350)),e=$('fp-calc');if(!e)return;
+    const w=nv('fp-w',30,350),p=anchor(formProf(),w),me=measured(p),c=calc(p,w,me.ok?me:null),e=$('fp-calc');if(!e)return;
     if(!c){e.innerHTML='<small>Mit Geburtsjahr, Größe und Gewicht rechne ich dein Ziel aus.</small>';return}
-    e.innerHTML=`<small>${p.man?'Dein eigener Wert':'Dein Tagesziel'}</small><b>${de(p.man||c.target)} kcal</b><small>Zum Halten brauchst du etwa ${de(c.tdee)} kcal${p.man?`, berechnetes Ziel: ${de(c.target)} kcal`:c.target<c.tdee?`, also ${de(c.tdee-c.target)} kcal weniger am Tag`:''}.</small>${c.notes.concat(p.man&&p.man<c.floor?[`${de(p.man)} kcal sind sehr wenig. Unter ${de(c.floor)} kcal bitte nur mit ärztlicher Begleitung.`]:[]).map(n=>`<p>${n}</p>`).join('')}`;
+    const row=(l,v,x='')=>`<div class="fcr ${x}"><span>${l}</span><b>${v}</b></div>`;
+    e.innerHTML=`<small>${p.man?'Dein eigener Wert':'So viel darfst du am Tag essen'}</small><b>${de(p.man||c.target)} kcal</b>
+      <div class="fcrs">${c.useM?row('Verbrauch, aus deinen Daten gemessen',de(c.tdee)):row('Grundumsatz (Mifflin-St Jeor)',de(c.bmr))+row('Aktivität','× '+de(c.act,2))+row('Verbrauch am Tag',de(c.tdee))}${row('Defizit',(c.def?'− ':'')+de(c.def))}${row(p.man?'Berechnetes Ziel':'Tagesziel',de(c.target)+' kcal','sum')}</div>
+      ${c.plan&&!p.man?`<small>Das sind etwa ${de(c.plan.rate,2)} kg pro Woche${c.plan.ok?`, Ziel am ${lang(c.plan.by)}`:''}.</small>`:''}${p.man&&c.tdee>p.man?`<small>Mit deinem Wert nimmst du rechnerisch etwa ${de((c.tdee-p.man)*7/KG,2)} kg pro Woche ab${p.gw&&w>p.gw?` und bist etwa am ${lang(addDays(today(),Math.ceil((w-p.gw)*KG/(c.tdee-p.man))))} am Ziel`:''}.</small>`:''}
+      ${c.notes.concat(p.man&&p.man<c.floor?[`${de(p.man)} kcal sind sehr wenig. Unter ${de(c.floor)} kcal bitte nur mit ärztlicher Begleitung.`]:[]).map(n=>`<p>${n}</p>`).join('')}`;
   }
 
   /* ---------- Aktionen ---------- */
@@ -333,6 +383,8 @@ const Fit=(()=>{
     const i=arg.indexOf('|'),a=i<0?arg:arg.slice(0,i),v=i<0?'':arg.slice(i+1);
     if(a==='seg'){seg=v;window.scrollTo(0,0);render()}
     else if(a==='date'){date=addDays(date,+v);if(date>today())date=today();render()}
+    else if(a==='by'){$('fp-by').value=+v?addDays(today(),+v*7):'';calcView()}
+    else if(a==='replan'){const w=curW();if(w)edit('profile',o=>{o.from=today();o.w0=w});render();toast('Plan ab heute neu berechnet',true)}
     else if(a==='open')open(v,v==='move'?{t:'Krafttraining'}:{});
     else if(a==='water'){editDay(date,o=>{o.water=clamp(num(o.water)+(+v),0,10000)});render()}
     else if(a==='cola'){editDay(date,o=>{if(v==='0'){if(o.cola===0)delete o.cola;else o.cola=0}else o.cola=clamp(num(o.cola)+250,0,10000)});render()}
@@ -375,7 +427,8 @@ const Fit=(()=>{
     else if(k==='body'){const m={};MEAS.forEach(([x])=>{const v=nv('fm-'+x,1,300);if(v)m[x]=r1(v)});editDay(date,o=>{if(Object.keys(m).length)o.m=m;else delete o.m})}
     else if(k==='own'){const c=num(val('fo-k'),-1);if(!(c>=0&&c<=950)){toast('Bitte die Kalorien pro 100 g eintragen (0 bis 950).',true);return}settings.nut=cleanNut(Object.assign({},own(),{[nutNorm(sh.n)]:[c,nv('fo-p',0,100),nv('fo-c',0,100),nv('fo-f',0,100),nv('fo-g',0,5000)]}));saveC()}
     else if(k==='profile'){
-      const p=formProf(),w=nv('fp-w',30,350);
+      const w=nv('fp-w',30,350),p=anchor(formProf(),w);
+      if(p.by&&p.by<=today()){toast('Das Zieldatum muss in der Zukunft liegen.',true);return}
       if(!p.man&&!calc(p,w)){toast('Bitte Geburtsjahr, Größe und Gewicht prüfen.',true);return}
       const extra={water:Math.round(nv('fp-water',.5,8)*1000)||2000,move:Math.round(nv('fp-move',10,3000))||150,colaMl:Math.round(nv('fp-cola',1,10000)),colaZero:val('fp-zero')==='1'};
       const old=curW();edit('profile',o=>Object.assign(o,p,extra));
