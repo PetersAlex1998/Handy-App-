@@ -98,23 +98,14 @@ Wer entdeckte 1928 das Penicillin?|Alexander Fleming|Louis Pasteur|Robert Koch|M
 Wer entwickelte die Theorie der natürlichen Auslese?|Charles Darwin|Gregor Mendel|Alexander von Humboldt|Carl von Linné|„Über die Entstehung der Arten“ erschien 1859.
 Was macht ein Katalysator in der Chemie?|Er beschleunigt eine Reaktion|Er kühlt eine Reaktion|Er wird zum Endprodukt|Er stoppt jede Reaktion|Er wird dabei selbst nicht verbraucht.
 Was entsteht, wenn ein Atomkern gespalten wird, neben Bruchstücken?|Energie und Neutronen|Nur Licht|Wasser|Sauerstoff|Die Neutronen können weitere Kerne spalten, das ist die Kettenreaktion.
-Wie viele Bit hat ein Byte?|8|4|10|16|Ein Byte kann damit 256 verschiedene Werte darstellen.
-Welche Zahl ist 1010 im Binärsystem?|10|8|12|20|8 + 0 + 2 + 0 = 10.
 Was verursacht hauptsächlich Ebbe und Flut?|Anziehungskraft des Mondes|Wind|Erdwärme|Meeresströmungen|Die Sonne wirkt mit, aber schwächer.
 Warum gibt es Jahreszeiten?|Die Erdachse ist geneigt|Der Abstand zur Sonne ändert sich|Der Mond verdeckt die Sonne|Die Sonne strahlt schwankend|Im Januar ist die Erde der Sonne sogar am nächsten.
 Welches Metall ist bei Zimmertemperatur flüssig?|Quecksilber|Blei|Zinn|Zink|Es wurde früher in Thermometern benutzt.
 Woraus besteht ein Diamant?|Kohlenstoff|Silizium|Quarz|Kalk|Graphit im Bleistift besteht aus demselben Element.
 Was zeigt der pH-Wert 7?|Neutral|Sauer|Basisch|Salzig|Kleiner als 7 ist sauer, größer ist basisch.
 Welche Blutgruppe gilt bei roten Blutkörperchen als Universalspender?|0 negativ|AB positiv|A positiv|B negativ|AB positiv kann dafür von allen empfangen.
-Was speichert die Erbinformation?|DNA|Insulin|Hämoglobin|Keratin|Beim Menschen liegt sie auf 46 Chromosomen.
-Welcher Teil eines Autos mit Verbrennungsmotor lädt im Betrieb die Batterie?|Lichtmaschine|Anlasser|Zündkerze|Vergaser|Der Anlasser verbraucht Strom, um den Motor zu starten.`,
-ku:`Wer schrieb „Faust“?|Johann Wolfgang von Goethe|Friedrich Schiller|Heinrich Heine|Thomas Mann|Der erste Teil erschien 1808.
-Wer schrieb „Die Räuber“?|Friedrich Schiller|Johann Wolfgang von Goethe|Gotthold Ephraim Lessing|Georg Büchner|Uraufgeführt 1782 in Mannheim.
-Wer schrieb „Die Verwandlung“?|Franz Kafka|Hermann Hesse|Bertolt Brecht|Max Frisch|Gregor Samsa erwacht als Ungeziefer.
-Wer schrieb „Romeo und Julia“?|William Shakespeare|Charles Dickens|Oscar Wilde|Dante Alighieri|Die Geschichte spielt in Verona.
-Wer schrieb den Roman „1984“?|George Orwell|Aldous Huxley|Ray Bradbury|H. G. Wells|Von Huxley stammt „Schöne neue Welt“.
-Wer schrieb „Buddenbrooks“?|Thomas Mann|Theodor Fontane|Günter Grass|Heinrich Böll|Der Roman erzählt vom Niedergang einer Lübecker Kaufmannsfamilie.
-Wer malte die „Mona Lisa“?|Leonardo da Vinci|Michelangelo|Raffael|Rembrandt|Sie hängt im Louvre in Paris.
+Was speichert die Erbinformation?|DNA|Insulin|Hämoglobin|Keratin|Beim Menschen liegt sie auf 46 Chromosomen.`,
+ku:`Wer malte die „Mona Lisa“?|Leonardo da Vinci|Michelangelo|Raffael|Rembrandt|Sie hängt im Louvre in Paris.
 Wer malte die Decke der Sixtinischen Kapelle?|Michelangelo|Leonardo da Vinci|Botticelli|Caravaggio|Von 1508 bis 1512, im Auftrag von Papst Julius II.
 Wer malte „Sternennacht“?|Vincent van Gogh|Claude Monet|Paul Cézanne|Gustav Klimt|Das Bild entstand 1889 in Saint-Rémy.
 Wer malte „Der Schrei“?|Edvard Munch|Pablo Picasso|Salvador Dalí|Ernst Ludwig Kirchner|Munch war Norweger.
@@ -126,18 +117,6 @@ Wie viele Tasten hat ein übliches Klavier?|88|76|92|100|52 weiße und 36 schwar
 Aus welcher Stadt kamen die Beatles?|Liverpool|London|Manchester|Birmingham|Früh spielten sie auch lange in Hamburg.
 Wie heißt der Göttervater in der griechischen Mythologie?|Zeus|Poseidon|Hades|Apollon|Bei den Römern heißt er Jupiter.
 Wer ist in der griechischen Sage für seine verwundbare Ferse bekannt?|Achilles|Odysseus|Herakles|Hektor|Daher kommt der Ausdruck Achillesferse.
-Was bedeutet „Quintessenz“ heute?|Das Wesentliche|Eine Übertreibung|Ein Widerspruch|Die fünfte Wiederholung|Wörtlich: das fünfte Seiende, neben Feuer, Wasser, Luft und Erde.
-Was ist ein Euphemismus?|Eine beschönigende Umschreibung|Eine Übertreibung|Ein Gegensatz|Ein Wortspiel mit Reim|Beispiel: „freisetzen“ statt „entlassen“.
-Was ist ein Oxymoron?|Verbindung widersprüchlicher Begriffe|Eine Frage ohne Antwort|Eine Lautmalerei|Ein veraltetes Wort|Beispiel: „bittersüß“ oder „beredtes Schweigen“.
-Was bedeutet „ambivalent“?|Zwiespältig|Beidhändig|Eindeutig|Gleichgültig|Man sieht zugleich Gutes und Schlechtes.
-Was bedeutet „obsolet“?|Überflüssig, veraltet|Unverschämt|Verpflichtend|Verborgen|Vom lateinischen obsolescere, sich abnutzen.
-Welcher Satz ist richtig geschrieben?|Ich weiß, dass er kommt.|Ich weiß, das er kommt.|Ich weiss das, er kommt dass.|Ich weiß dass, er kommt.|„das“ steht, wenn man „welches“ oder „dieses“ einsetzen kann.
-Wie schreibt man es richtig?|Rhythmus|Rythmus|Rhytmus|Rythmuss|Aus dem Griechischen, mit zweimal h.
-Wie schreibt man es richtig?|Standard|Standart|Standarrt|Standdard|Die Standarte mit t ist eine Fahne.
-Wie lautet die Mehrzahl von „Atlas“?|Atlanten|Atlen|Atlässe|Atli|Auch „Atlasse“ ist erlaubt.
-Welcher Fall folgt auf „wegen“ in der Standardsprache?|Genitiv|Akkusativ|Nominativ|Kein Fall|„wegen des Wetters“. Mit Dativ gilt es als umgangssprachlich.
-Aus welcher Sprache stammt das Wort „Algebra“?|Arabisch|Griechisch|Latein|Persisch|Von al-dschabr, etwa: das Zusammenfügen.
-Was heißt „carpe diem“?|Nutze den Tag|Ich kam, sah, siegte|Im Wein liegt Wahrheit|Der Würfel ist gefallen|Der Ausspruch stammt von Horaz.
 Von wem stammt „Ich denke, also bin ich“?|René Descartes|Immanuel Kant|Sokrates|Friedrich Nietzsche|Lateinisch: cogito, ergo sum.
 Wer formulierte den kategorischen Imperativ?|Immanuel Kant|Arthur Schopenhauer|Karl Marx|Platon|Sinngemäß: Handle so, dass deine Regel für alle gelten könnte.
 In welchem Museum hängt die „Mona Lisa“?|Louvre|Prado|Uffizien|British Museum|Seit der Französischen Revolution ist der Louvre ein öffentliches Museum.
@@ -163,11 +142,6 @@ Welche Steuer steckt im Preis der meisten Einkäufe?|Umsatzsteuer|Einkommensteue
 Welcher ist der reguläre Mehrwertsteuersatz in Deutschland?|19 %|16 %|20 %|21 %|Für viele Lebensmittel und Bücher gelten 7 %.
 Wer erhält in Deutschland die Gewerbesteuer vor allem?|Die Gemeinden|Der Bund|Die Krankenkassen|Die EU|Die Gemeinde bestimmt den Hebesatz selbst.
 Welche Haftung hat eine GmbH grundsätzlich?|Beschränkt auf das Gesellschaftsvermögen|Unbeschränkt privat|Nur der Geschäftsführer haftet|Der Staat haftet|Das Mindeststammkapital beträgt 25.000 Euro.
-Wer wählt den Bundeskanzler?|Der Bundestag|Das Volk direkt|Der Bundesrat|Die Bundesversammlung|Die Bundesversammlung wählt den Bundespräsidenten.
-Welche Vertretung haben die Länder auf Bundesebene?|Bundesrat|Bundestag|Bundesversammlung|Bundeskartellamt|Er wirkt an vielen Gesetzen mit.
-Mit wie viel Prozent der Zweitstimmen gilt bei der Bundestagswahl die Sperrklausel?|5 %|3 %|4 %|10 %|Es gibt Ausnahmen, etwa für nationale Minderheiten.
-Welches Gericht prüft Gesetze am Grundgesetz?|Bundesverfassungsgericht|Bundesgerichtshof|Bundesfinanzhof|Europäischer Gerichtshof|Es sitzt in Karlsruhe, der Bundesgerichtshof auch.
-Was heißt Gewaltenteilung?|Trennung von Gesetzgebung, Regierung und Rechtsprechung|Trennung von Staat und Kirche|Aufteilung in Bundesländer|Trennung von Polizei und Militär|Die drei Gewalten sollen sich gegenseitig kontrollieren.
 Seit wann gibt es Euro-Bargeld?|2002|1999|2000|2004|Als Buchgeld gab es den Euro schon ab 1999.
 Welche dieser Währungen gehört zur Schweiz?|Franken|Krone|Euro|Gulden|Auch Liechtenstein benutzt den Franken.
 Was ist eine Rezession nach der üblichen Faustregel?|Zwei Quartale in Folge sinkt das BIP|Ein Monat mit Inflation|Ein Jahr ohne Export|Ein Tag mit Kursverlust|Man spricht dann von einer technischen Rezession.
@@ -212,7 +186,33 @@ Was ist operativer Leverage?|Hohe Fixkosten verstärken Gewinnschwankungen|Mehr 
 Was unterscheidet IFRS 16 bei den meisten Mietverträgen vom früheren Standard?|Leasing steht beim Mieter in der Bilanz|Leasing ist verboten|Miete ist immer Umsatz|Leasing senkt immer das EBITDA|Das EBITDA steigt dadurch meist, weil Miete zu Abschreibung und Zins wird.
 Welche Excel-Funktion ersetzt SVERWEIS flexibler?|XVERWEIS|SUMMEWENN|RUNDEN|TEILERGEBNIS|Sie sucht in jede Richtung und standardmäßig nach genauer Übereinstimmung.
 Was macht SUMMEWENNS?|Summiert nach mehreren Bedingungen|Zählt alle Zellen|Sucht den größten Wert|Rundet eine Summe|Zuerst kommt der Summenbereich, danach Bereich und Kriterium im Wechsel.
-Marge oder Aufschlag: Einkauf 80 €, Verkauf 100 €. Wie hoch ist die Marge?|20 %|25 %|80 %|15 %|20 von 100 sind 20 % Marge. Der Aufschlag auf 80 € wären 25 %.`
+Marge oder Aufschlag: Einkauf 80 €, Verkauf 100 €. Wie hoch ist die Marge?|20 %|25 %|80 %|15 %|20 von 100 sind 20 % Marge. Der Aufschlag auf 80 € wären 25 %.`,
+li:`Wer schrieb „Faust“?|Johann Wolfgang von Goethe|Friedrich Schiller|Heinrich Heine|Thomas Mann|Der erste Teil erschien 1808.
+Wer schrieb „Die Räuber“?|Friedrich Schiller|Johann Wolfgang von Goethe|Gotthold Ephraim Lessing|Georg Büchner|Uraufgeführt 1782 in Mannheim.
+Wer schrieb „Die Verwandlung“?|Franz Kafka|Hermann Hesse|Bertolt Brecht|Max Frisch|Gregor Samsa erwacht als Ungeziefer.
+Wer schrieb „Romeo und Julia“?|William Shakespeare|Charles Dickens|Oscar Wilde|Dante Alighieri|Die Geschichte spielt in Verona.
+Wer schrieb den Roman „1984“?|George Orwell|Aldous Huxley|Ray Bradbury|H. G. Wells|Von Huxley stammt „Schöne neue Welt“.
+Wer schrieb „Buddenbrooks“?|Thomas Mann|Theodor Fontane|Günter Grass|Heinrich Böll|Der Roman erzählt vom Niedergang einer Lübecker Kaufmannsfamilie.`,
+sp:`Was bedeutet „Quintessenz“ heute?|Das Wesentliche|Eine Übertreibung|Ein Widerspruch|Die fünfte Wiederholung|Wörtlich: das fünfte Seiende, neben Feuer, Wasser, Luft und Erde.
+Was ist ein Euphemismus?|Eine beschönigende Umschreibung|Eine Übertreibung|Ein Gegensatz|Ein Wortspiel mit Reim|Beispiel: „freisetzen“ statt „entlassen“.
+Was ist ein Oxymoron?|Verbindung widersprüchlicher Begriffe|Eine Frage ohne Antwort|Eine Lautmalerei|Ein veraltetes Wort|Beispiel: „bittersüß“ oder „beredtes Schweigen“.
+Was bedeutet „ambivalent“?|Zwiespältig|Beidhändig|Eindeutig|Gleichgültig|Man sieht zugleich Gutes und Schlechtes.
+Was bedeutet „obsolet“?|Überflüssig, veraltet|Unverschämt|Verpflichtend|Verborgen|Vom lateinischen obsolescere, sich abnutzen.
+Welcher Satz ist richtig geschrieben?|Ich weiß, dass er kommt.|Ich weiß, das er kommt.|Ich weiss das, er kommt dass.|Ich weiß dass, er kommt.|„das“ steht, wenn man „welches“ oder „dieses“ einsetzen kann.
+Wie schreibt man es richtig?|Rhythmus|Rythmus|Rhytmus|Rythmuss|Aus dem Griechischen, mit zweimal h.
+Wie schreibt man es richtig?|Standard|Standart|Standarrt|Standdard|Die Standarte mit t ist eine Fahne.
+Wie lautet die Mehrzahl von „Atlas“?|Atlanten|Atlen|Atlässe|Atli|Auch „Atlasse“ ist erlaubt.
+Welcher Fall folgt auf „wegen“ in der Standardsprache?|Genitiv|Akkusativ|Nominativ|Kein Fall|„wegen des Wetters“. Mit Dativ gilt es als umgangssprachlich.
+Aus welcher Sprache stammt das Wort „Algebra“?|Arabisch|Griechisch|Latein|Persisch|Von al-dschabr, etwa: das Zusammenfügen.
+Was heißt „carpe diem“?|Nutze den Tag|Ich kam, sah, siegte|Im Wein liegt Wahrheit|Der Würfel ist gefallen|Der Ausspruch stammt von Horaz.`,
+po:`Wer wählt den Bundeskanzler?|Der Bundestag|Das Volk direkt|Der Bundesrat|Die Bundesversammlung|Die Bundesversammlung wählt den Bundespräsidenten.
+Welche Vertretung haben die Länder auf Bundesebene?|Bundesrat|Bundestag|Bundesversammlung|Bundeskartellamt|Er wirkt an vielen Gesetzen mit.
+Mit wie viel Prozent der Zweitstimmen gilt bei der Bundestagswahl die Sperrklausel?|5 %|3 %|4 %|10 %|Es gibt Ausnahmen, etwa für nationale Minderheiten.
+Welches Gericht prüft Gesetze am Grundgesetz?|Bundesverfassungsgericht|Bundesgerichtshof|Bundesfinanzhof|Europäischer Gerichtshof|Es sitzt in Karlsruhe, der Bundesgerichtshof auch.
+Was heißt Gewaltenteilung?|Trennung von Gesetzgebung, Regierung und Rechtsprechung|Trennung von Staat und Kirche|Aufteilung in Bundesländer|Trennung von Polizei und Militär|Die drei Gewalten sollen sich gegenseitig kontrollieren.`,
+er:`Wie viele Bit hat ein Byte?|8|4|10|16|Ein Byte kann damit 256 verschiedene Werte darstellen.
+Welche Zahl ist 1010 im Binärsystem?|10|8|12|20|8 + 0 + 2 + 0 = 10.
+Welcher Teil eines Autos mit Verbrennungsmotor lädt im Betrieb die Batterie?|Lichtmaschine|Anlasser|Zündkerze|Vergaser|Der Anlasser verbraucht Strom, um den Motor zu starten.`
 };
 /* Hauptstädte: Land,Hauptstadt je Region. Falsche Antworten kommen aus derselben Region. */
 const CAPS=[
