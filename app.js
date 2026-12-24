@@ -343,7 +343,7 @@ function renderMore(){
   if(backupText)h+=`<textarea id="btext" readonly aria-label="Sicherung als Text">${esc(backupText)}</textarea>`;
   h+=`</div>`;
   if(hasLegacy())h+=`<div class="sec"><h2>Ausgeblendet</h2></div><div class="card"><p class="hint" style="margin:0">Aufgaben, Gewohnheiten, Notizen, Projekte und Rückblicke sind ausgeblendet. Deine früheren Einträge bleiben erhalten und stecken in jeder Sicherung.</p></div>`;
-  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 51</p>`;
+  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 52</p>`;
   $('view').innerHTML=h;
 }
 
@@ -380,7 +380,7 @@ function ratingBox(r,title){
   const cur=rateOk(r)?r.rating:null,v=ratingTmp!==null?ratingTmp:cur;
   return `<div class="card ratebox"><b>${title||'Deine Bewertung'}</b><div class="rval" id="rt-val">${v!==null?rateTxt(v)+' <small>von 10</small>':'<small>Noch nicht bewertet</small>'}</div><input type="range" id="rt-range" min="1" max="10" step="0.1" value="${v!==null?v:7}" aria-label="Bewertung von 1 bis 10"><div class="rscale"><span>1</span><span>5</span><span>10</span></div><div class="acts"><button type="button" class="del" data-rtclear="${r.id}" ${cur===null?'hidden':''}>Entfernen</button><button type="button" class="ok" id="rt-save" data-rtsave="${r.id}" ${ratingTmp===null?'disabled':''}>Bewertung speichern</button></div></div>`;
 }
-const recCard=r=>{const m=r.ings.filter(i=>!i.p).length;return `<button class="card pcard${r.img?' hasimg':''}" data-ropen="${r.id}">${r.img?`<img class="pthumb" src="${r.img}" alt="">`:''}<span class="pbody"><div class="phd"><b>${esc(r.name)}</b><span class="meta">${r.portions} Port.</span></div>${(t=>t?`<div class="meta" style="margin-top:2px">${t} pro Portion</div>`:'')(Fit.kcalTxt(r))}${rateOk(r)?`<div class="meta" style="margin-top:2px">${rateBadge(r)}</div>`:''}${srcLine(r)?`<div class="meta" style="margin-top:2px">${srcLine(r)}</div>`:''}<div class="meta" style="margin-top:2px">${r.ings.length} Zutaten · ${m} zu kaufen · ${r.ings.length-m} wahrscheinlich vorrätig</div></span></button>`};
+const recCard=r=>{const m=r.ings.filter(i=>!i.p).length;return `<button class="card pcard${r.img?' hasimg':''}" data-ropen="${r.id}">${r.img?`<img class="pthumb" src="${r.img}" alt="">`:''}<span class="pbody"><div class="phd"><b>${esc(r.name)}</b><span class="meta">${r.portions} Port.</span></div>${(t=>t?`<div class="meta" style="margin-top:2px">${t} pro Portion</div>`:'')(Fit.kcalTxt(r))}${rateOk(r)?`<div class="meta" style="margin-top:2px">${rateBadge(r)}</div>`:''}${srcLine(r)?`<div class="meta" style="margin-top:2px">${srcLine(r)}</div>`:''}${canSug(r)?'':'<div class="meta" style="margin-top:2px">Nicht in Vorschlägen</div>'}<div class="meta" style="margin-top:2px">${r.ings.length} Zutaten · ${m} zu kaufen · ${r.ings.length-m} wahrscheinlich vorrätig</div></span></button>`};
 let recQ='';
 function updateRecSearch(){
   const q=recQ.trim().toLowerCase(),main=$('rmain'),res=$('rres');if(!main||!res)return;
@@ -430,7 +430,7 @@ function renderRecipes(){
   h+=`</div><div id="rres" hidden></div>`;
   $('view').innerHTML=h;updateRecSearch();
 }
-let recGang='',filtOpen=false;
+let recGang='',filtOpen=false,sugEdit=false;
 function renderCollection(){
   const isCo=String(recCol).startsWith('co:'),isCu0=String(recCol).startsWith('cu:'),isCu=isCu0||isCo,bk=!isCu&&recCol!=='own'?books.find(b=>b.id===+recCol):null;
   if(!isCu&&recCol!=='own'&&!bk){view='recipes';return renderRecipes()}
@@ -445,6 +445,8 @@ function renderCollection(){
   }else if(!isCu){
     h+=`<button class="btn" data-tplopen="1" style="margin-top:4px">${ic('book',18,2)} Rezeptvorlagen auswählen</button>`;
   }
+  if(bk)h+=swRow(`data-sugb="${bk.id}"`,bookSug(bk),'Für Vorschläge nutzen',bookSug(bk)?'Der Essensplan darf Rezepte aus diesem Buch vorschlagen.':'Aus diesem Buch wird nichts vorgeschlagen, außer du erlaubst einzelne Rezepte.');
+  if(list.length){const n=list.filter(canSug).length;h+=`<button class="btn" data-sugedit="1" aria-pressed="${sugEdit}">${sugEdit?ic('check',18,2.4)+' Fertig':'Rezepte für Vorschläge auswählen <small class="meta">'+n+' von '+list.length+'</small>'}</button>`}
   if(!list.length)h+=bk?`<div class="empty"><b>Noch keine Rezepte aus diesem Buch</b>Tippe oben auf den Knopf und trage ein Rezept mit Seitenzahl ein.</div>`:isCu?`<div class="empty"><b>Keine Rezepte</b></div>`:`<div class="empty"><b>Noch keine eigenen Rezepte</b>Wähle Vorlagen aus oder lege ein eigenes Rezept an. Daraus entstehen Wochenplan und Einkaufsliste.</div><button class="btn" data-rsample="1">6 Beispielrezepte laden</button>`;
   else{
     if(list.length>1){
@@ -452,7 +454,8 @@ function renderCollection(){
       if(filtOpen)h+=`<div class="card filtpanel"><div class="lbl" style="margin-top:0">Speisenart</div><div class="frow">${['',...gangs].map(g=>`<button class="chip ${recGang===g?'on':''}" data-gang="${esc(g)}">${g?esc(g)+' <small>'+list.filter(r=>r.course===g).length+'</small>':'Alle'}</button>`).join('')}</div></div>`;
       h+=sortChips('sortR',[['az','A–Z'],['rating','Beste Bewertung'],['new','Neueste']]);
     }
-    h+=shownList.length?sortRecipes(shownList).map(recCard).join(''):`<div class="empty"><b>Keine Rezepte</b>Zu dieser Speisenart gibt es hier nichts.</div>`;
+    if(sugEdit)h+=`<p class="hint" style="margin:4px 2px 8px">Angehakte Rezepte dürfen vorgeschlagen werden. Tippe zum Ändern.</p>`+sortRecipes(shownList).map(r=>`<button class="crow" role="checkbox" aria-checked="${canSug(r)}" data-sugr="${r.id}"><span class="cb ${canSug(r)?'on':''}">${canSug(r)?ic('check',14,3):''}</span><span class="rn">${esc(r.name)}${r.course?`<small class="meta" style="display:block">${esc(r.course)}</small>`:''}</span></button>`).join('');
+    else h+=shownList.length?sortRecipes(shownList).map(recCard).join(''):`<div class="empty"><b>Keine Rezepte</b>Zu dieser Speisenart gibt es hier nichts.</div>`;
   }
   if(bk)h+=`<button class="btn" data-bedit="${bk.id}" style="margin-top:18px">Kochbuch bearbeiten</button>`;
   $('view').innerHTML=h;
@@ -614,23 +617,30 @@ function sugEmpty(){
   const wm=meals.filter(m=>m.date>=mon&&m.date<=addDays(mon,6));
   return days.filter(d=>!wm.some(m=>m.date===d&&m.slot==='A'));
 }
+/* Für Vorschläge nutzbar? Standard: ja. Buch: nosug=true schließt alle Rezepte darin aus.
+   Rezept: sug=true/false gilt vor der Einstellung des Buchs, ohne Angabe zählt das Buch. */
+const bookSug=b=>!b||b.nosug!==true;
+const canSug=r=>typeof r.sug==='boolean'?r.sug:bookSug(bookOf(r));
+function toggleSug(r){const v=!canSug(r);if(v===bookSug(bookOf(r)))delete r.sug;else r.sug=v;saveX()}
+const swRow=(act,on,t,sub)=>`<button type="button" class="card swrow" role="switch" aria-checked="${on}" ${act}><span><b>${t}</b><small>${sub}</small></span><i class="sw"></i></button>`;
 let sugN=1,sugCu=new Set(),sugMin=0,sugMain=true;
-const sugPool=(cus,minR,main)=>recipes.filter(r=>(!main||r.course==='Hauptspeise')&&(!cus||!cus.size||cus.has(r.cuisine))&&(!minR||(rateOk(r)&&r.rating>=minR)));
+const sugPool=(cus,minR,main)=>recipes.filter(r=>canSug(r)&&(!main||r.course==='Hauptspeise')&&(!cus||!cus.size||cus.has(r.cuisine))&&(!minR||(rateOk(r)&&r.rating>=minR)));
 function openSuggest(){
   if(!recipes.length){toast('Lege zuerst Rezepte an, dann kann ich etwas vorschlagen.',true);return}
   if(!sugEmpty().length){toast('Alle Abende sind schon geplant.',true);return}
   sugN=sugEmpty().length;sugCu=new Set();sugMin=0;sugMain=true;openSheet('sug');
 }
 function renderSug(){
-  const max=sugEmpty().length,cus=[...new Set(recipes.map(r=>r.cuisine).filter(Boolean))];
+  const max=sugEmpty().length,al=recipes.filter(canSug),off=recipes.length-al.length,cus=[...new Set(al.map(r=>r.cuisine).filter(Boolean))];
   sugN=Math.max(1,Math.min(max,sugN));
-  const pool=sugPool(sugCu,sugMin,sugMain),noCo=recipes.filter(r=>!r.course).length;
+  const pool=sugPool(sugCu,sugMin,sugMain),noCo=al.filter(r=>!r.course).length;
   let h=`<div class="lbl" style="margin-top:4px">Wie viele Abendessen?</div><div class="stepper" style="margin:0"><button type="button" data-sugn="-1" aria-label="Weniger">${ic('chevL',20,2)}</button><b>${sugN} ${sugN===1?'Vorschlag':'Vorschläge'}</b><button type="button" data-sugn="1" aria-label="Mehr">${ic('chevR',20,2)}</button></div><p class="hint" style="text-align:center;margin:4px 0 0">${max} ${max===1?'Abend ist':'Abende sind'} noch frei</p>`;
-  h+=`<div class="lbl">Speisenart</div><div class="mpick" style="margin-top:0">${[[1,'Nur Hauptgerichte'],[0,'Alle Rezepte']].map(([v,n])=>`<button type="button" class="chip ${sugMain===!!v?'on':''}" aria-pressed="${sugMain===!!v}" data-sugmain="${v}">${n}</button>`).join('')}</div>${sugMain?`<p class="hint" style="margin:8px 0 0">${recCount(recipes.filter(r=>r.course==='Hauptspeise').length)} als Hauptspeise eingetragen${noCo?'. '+recCount(noCo)+' ohne Angabe beim Gang '+(noCo===1?'wird':'werden')+' übersprungen':''}.</p>`:''}`;
+  h+=`<div class="lbl">Speisenart</div><div class="mpick" style="margin-top:0">${[[1,'Nur Hauptgerichte'],[0,'Alle Rezepte']].map(([v,n])=>`<button type="button" class="chip ${sugMain===!!v?'on':''}" aria-pressed="${sugMain===!!v}" data-sugmain="${v}">${n}</button>`).join('')}</div>${sugMain?`<p class="hint" style="margin:8px 0 0">${recCount(al.filter(r=>r.course==='Hauptspeise').length)} als Hauptspeise eingetragen${noCo?'. '+recCount(noCo)+' ohne Angabe beim Gang '+(noCo===1?'wird':'werden')+' übersprungen':''}.</p>`:''}`;
   if(cus.length)h+=`<div class="lbl">Besondere Vorlieben (optional)</div><div class="mpick" style="margin-top:0">${cus.map(c=>`<button type="button" class="chip ${sugCu.has(c)?'on':''}" data-sugcu="${esc(c)}">${esc(c)}</button>`).join('')}</div><p class="hint" style="margin:8px 0 0">${sugCu.size?pool.length+' passende '+(pool.length===1?'Rezept':'Rezepte'):'Nichts gewählt: Alle Küchen kommen infrage.'}</p>`;
   else h+=`<p class="hint" style="margin-top:12px">Ich wähle zufällig aus deinen Rezepten. Mit einer Küche pro Rezept kannst du Vorlieben wählen.</p>`;
   if(recipes.some(rateOk))h+=`<div class="lbl">Mindestbewertung (optional)</div><div class="mpick" style="margin-top:0">${[0,6,7,8,9].map(n=>`<button type="button" class="chip ${sugMin===n?'on':''}" data-sugmin="${n}">${n?'ab '+n:'Egal'}</button>`).join('')}</div><p class="hint" style="margin:8px 0 0">${sugMin||sugCu.size?pool.length+' passende '+(pool.length===1?'Rezept':'Rezepte')+(sugMin?'. Nicht bewertete Rezepte werden dann übersprungen.':''):'Auch nicht bewertete Rezepte kommen infrage.'}</p>`;
-  if(!pool.length)h+=`<p class="hint" style="margin:14px 0 0"><b>Dazu passt gerade kein Rezept.</b> Ändere die Auswahl oben.</p>`;
+  if(off)h+=`<p class="hint" style="margin:14px 0 0">${recCount(off)} hast du von Vorschlägen ausgenommen.</p>`;
+  if(!pool.length)h+=`<p class="hint" style="margin:14px 0 0"><b>Dazu passt gerade kein Rezept.</b> ${al.length?'Ändere die Auswahl oben.':'Erlaube unter „Rezepte“ wieder ein Buch oder einzelne Rezepte.'}</p>`;
   h+=`<div class="acts"><button type="submit" class="ok" ${pool.length?'':'disabled'}>${ic('plate',18,2)} Vorschlagen</button></div>`;
   $('sug-body').innerHTML=h;
 }
@@ -722,6 +732,7 @@ function renderRecipe(){
   if(r.note)h+=`<div class="sec"><h2>Zubereitung</h2></div><div class="card"><p class="pnote" style="margin:0">${esc(r.note)}</p></div>`;
   h+=`<div class="sec"><h2>Nährwerte</h2></div>`+Fit.nutCard(r);
   h+=ratingBox(r);
+  h+=swRow(`data-sugr="${r.id}"`,canSug(r),'Für Vorschläge nutzen',(typeof r.sug!=='boolean'&&!bookSug(bkr)?'Das ganze Buch ist ausgenommen. Hier kannst du dieses Rezept trotzdem erlauben.':canSug(r)?'Der Essensplan darf dieses Rezept vorschlagen.':'Du kannst es weiterhin selbst einplanen.'));
   h+=`<button class="btn" data-redit="${r.id}" style="margin-top:18px">Rezept bearbeiten</button>`;
   $('view').innerHTML=h;
 }
@@ -971,7 +982,10 @@ document.addEventListener('click',e=>{
   if(D.nav){go(D.nav);return}
   if(D.go){go(D.go);return}
   if(D.back){if(view==='train')go('fit');else if(view==='cook')go(cookFrom==='recipe'?'recipe':'meals');else if(view==='recipe')go('rcol');else go('recipes');return}
-  if(D.rcol){recCol=D.rcol;recGang='';filtOpen=false;go('rcol');return}
+  if(D.rcol){recCol=D.rcol;recGang='';filtOpen=false;sugEdit=false;go('rcol');return}
+  if(D.sugb){const b=books.find(q=>String(q.id)===D.sugb);if(b){if(b.nosug)delete b.nosug;else b.nosug=true;saveB();render()}return}
+  if(D.sugr){const r=recOf(+D.sugr);if(r){toggleSug(r);render()}return}
+  if(D.sugedit){sugEdit=!sugEdit;render();return}
   if(D.bnew){openSheet('book');return}
   if(D.bedit){openSheet('book',D.bedit);return}
   if(D.cook){const[i,p]=D.cook.split('|');cookId=+i;cookPort=+p||2;cookFrom=view==='meals'?'meals':'recipe';cookDone=new Set();go('cook');return}
