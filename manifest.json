@@ -1,7 +1,7 @@
 {
   "name": "Mein Alltag",
   "short_name": "Alltag",
-  "description": "Aufgaben, Gewohnheiten, Einkauf und Rezepte an einem Ort.",
+  "description": "Ernährung, Gewohnheiten, Fitness, Rezepte und Einkauf an einem Ort.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
