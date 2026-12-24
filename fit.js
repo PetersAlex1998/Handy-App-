@@ -232,7 +232,7 @@ const Fit=(()=>{
       if(!Train.focus().length)h+=Train.restHTML();
       const pm=meals.find(m=>m.date===date&&m.slot==='A'&&!(o.eat||[]).some(e=>e.m===m.id));
       h+=(more?'':F('open|food',`<span><b>${kc(g.kcal?Math.abs(rest):s.k)}</b> kcal ${g.kcal?rest>=0?'übrig':'über dem Ziel':'gegessen'}${pm?`<small>Heute Abend: ${esc(pm.title)}</small>`:''}</span><i>${ic('plus',18,2.2)}</i>`,'kline','aria-label="Essen eintragen"')+(o.eat||[]).map(e=>F('entry|'+e.id,`<span>${SN[e.s]?`<small>${SN[e.s]}</small>`:''}${esc(e.n)}</span><b>${de(Math.round(num(e.k)*num(e.q,1)))}</b><i>${ic('edit',16,2)}</i>`,'eline',`aria-label="${esc(e.n)} ändern"`)).join(''))
-        +F('more',(more?'Weniger zeigen':'Alles für heute')+' '+ic(more?'x':'chevR',16,2),'btn',`aria-expanded="${more}"`);
+        +F('more',(more?'Weniger zeigen':'Alles für heute')+' '+ic(more?'x':'chevR',16,2),'btn',`aria-expanded="${more}"`)+(more?'':Learn.row());
       if(!more)return h;
     }
     if(!isT||Train.focus().length)h+=Train.restHTML();
@@ -312,7 +312,7 @@ const Fit=(()=>{
 
   /* ---------- Fenster ---------- */
   let sh={},q='';
-  const TITLE={mix:'Mahlzeit',food:'Essen eintragen',amount:'Wie viel?',free:'Kalorien eintragen',entry:'Eintrag ändern',move:'Aktivität eintragen',body:'Körpermaße',profile:'Mein Kalorienbedarf',nut:'Nährwerte',own:'Nährwert ergänzen'};
+  const TITLE={mix:'Mahlzeit',food:'Essen eintragen',amount:'Wie viel?',free:'Kalorien eintragen',entry:'Eintrag ändern',move:'Aktivität eintragen',body:'Körpermaße',profile:'Mein Kalorienbedarf',nut:'Nährwerte',own:'Nährwert ergänzen',learn:'Kurz Zeit?'};
   function open(k,x){sh=Object.assign({k},x);if(k==='food')q='';openSheet('fit');$('sh-title').textContent=TITLE[k]||Train.TITLE[k];body();const p=document.querySelector('#sheet .panel');if(p)p.scrollTop=0}
   const inp=(id,l,v,ph='',x='')=>`<div class="lbl">${l}</div><input id="${id}" type="text" inputmode="decimal" autocomplete="off" value="${v===undefined||v===null||v===0?'':esc(typeof v==='number'?String(v).replace('.',','):v)}" placeholder="${ph}" aria-label="${l}" ${x}>`;
   const opts=(l,v)=>l.map(([k,n])=>`<option value="${k}" ${String(k)===String(v)?'selected':''}>${n}</option>`).join('');
@@ -380,7 +380,7 @@ const Fit=(()=>{
       <div class="lbl">Wasser pro Tipp</div><select id="fp-glass" aria-label="Wasser pro Tipp">${opts([[250,'Glas, 250 ml'],[330,'Flasche, 330 ml'],[500,'Flasche, 500 ml'],[750,'Flasche, 750 ml'],[1000,'Flasche, 1 Liter']],num(p.glass)||250)}</select>
       <div class="two"><div>${inp('fp-cola','Cola früher, ml/Tag',num(p.colaMl)||'','z. B. 1000')}</div><div><div class="lbl">Sorte</div><select id="fp-zero" aria-label="Cola-Sorte">${opts([['0','Mit Zucker'],['1','Zero oder Light']],p.colaZero===true?'1':'0')}</select></div></div>`+okBtn('Speichern');
     }
-    else h=Mix.body(k)||Train.body(k);
+    else h=Learn.body(k)||Mix.body(k)||Train.body(k);
     B.innerHTML=h;if(k==='profile')calcView();
   }
   function baseHTML(p){
@@ -416,7 +416,7 @@ const Fit=(()=>{
   }
   function click(arg){
     const i=arg.indexOf('|'),a=i<0?arg:arg.slice(0,i),v=i<0?'':arg.slice(i+1);
-    if(Mix.click(a,v)||Guide.click(a,v)||Train.click(a,v))return;
+    if(Learn.click(a,v)||Mix.click(a,v)||Guide.click(a,v)||Train.click(a,v))return;
     if(a==='seg'){seg=v;window.scrollTo(0,0);render()}
     else if(a==='more'){more=!more;render()}
     else if(a==='date'){date=addDays(date,+v);if(date>today())date=today();render()}
@@ -452,7 +452,7 @@ const Fit=(()=>{
     else if(a==='noadopt'){st().noAdopt=true;persist();render()}
   }
   function submit(){
-    const k=sh.k;if(Train.submit(k))return;
+    const k=sh.k;if(k==='learn'||Train.submit(k))return;
     if(Mix.submit(k))return;
     if(k==='food'){if(Mix.preview(q)){Mix.click('mix','q');return}const a=document.activeElement;if(a&&a.blur)a.blur();return}
     if(k==='amount'){const a=amount();if(!(a.k*a.q>=0)||(sh.t==='f'&&!(num(sh.a)>0))){toast('Bitte eine Menge eintragen.',true);return}addEat(a);return}
