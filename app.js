@@ -344,7 +344,7 @@ function renderMore(){
   if(backupText)h+=`<textarea id="btext" readonly aria-label="Sicherung als Text">${esc(backupText)}</textarea>`;
   h+=`</div>`;
   if(hasLegacy())h+=`<div class="sec"><h2>Ausgeblendet</h2></div><div class="card"><p class="hint" style="margin:0">Aufgaben, Gewohnheiten, Notizen, Projekte und Rückblicke sind ausgeblendet. Deine früheren Einträge bleiben erhalten und stecken in jeder Sicherung.</p></div>`;
-  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 53</p>`;
+  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 54</p>`;
   $('view').innerHTML=h;
 }
 
@@ -536,10 +536,19 @@ function renderMealPick(){
 
 /* ---------- Einkauf: Katalog, Mengen zusammenfassen, Rezepte ---------- */
 const ING_LIST=[],ING_MAP=new Map();
-ING_DATA.split('\n').forEach(line=>{
-  const [nm,u,c,v]=line.split('|'),parts=nm.split('~');
-  const e={n:parts[0],u,c,v:v==='1'?1:0,names:[parts[0].toLowerCase()].concat(parts[1]?parts[1].split(',').map(x=>x.toLowerCase()):[])};
-  ING_LIST.push(e);e.names.forEach(k=>ING_MAP.set(k,e));
+const ING_SEEN=new Set();
+const ING_ROWS=ING_DATA.split('\n').map(l=>l.split('|')).concat((ING_MORE+'\n'+ING_PLAIN).split('\n').flatMap(l=>{
+  const[c,u,v,x]=l.split('|');
+  // Nur andere Schreibweisen (Nektarine/Nektarinen) bleiben Alias. Sorten und Marken werden eigene Artikel, damit auf der Liste steht, was gemeint ist.
+  const nz=t=>t.toLowerCase().replace(/[ -]/g,'').replace(/ä/g,'a').replace(/ö/g,'o').replace(/ü/g,'u').replace(/ß/g,'ss').replace(/[éèê]/g,'e');
+  const near=(a,b)=>{a=nz(a);b=nz(b);let i=0;while(i<a.length&&a[i]===b[i])i++;return i>=Math.min(a.length,b.length)-3&&i>=3&&Math.abs(a.length-b.length)<=3&&Math.max(a.length,b.length)-i<=4};
+  return x.split(';').flatMap(nm=>{const[m,al]=nm.split('~'),l=al?al.split(','):[],s=l.filter(a=>near(m,a)),o=l.filter(a=>!near(m,a));return[[s.length?m+'~'+s.join(','):m,u,c,v]].concat(o.map(a=>[a,u,c,v]))});
+})).filter((r,i,a)=>{const k=r[0].split('~')[0].toLowerCase();return ING_SEEN.has(k)?false:(ING_SEEN.add(k),true)});
+const ING_MAIN=new Set(ING_ROWS.map(r=>r[0].split('~')[0].toLowerCase()));
+ING_ROWS.forEach(([nm,u,c,v])=>{
+  const parts=nm.split('~');
+  const e={n:parts[0],u,c,v:v==='1'?1:0,names:[parts[0].toLowerCase()].concat(parts[1]?parts[1].split(',').map(x=>x.toLowerCase()).filter(x=>!ING_MAIN.has(x)):[])};
+  ING_LIST.push(e);e.names.forEach(k=>{if(!ING_MAP.has(k))ING_MAP.set(k,e)});
 });
 const UNITS=['Stk','g','kg','ml','l','EL','TL','Bund','Dose','Pck','Prise','Zehe','Scheibe','Becher','Glas','Flasche'];
 const UNIT_ALIAS={kg:'kg',g:'g',gr:'g',l:'l',ml:'ml',stk:'Stk',stück:'Stk',st:'Stk',el:'EL',tl:'TL',bund:'Bund',dose:'Dose',dosen:'Dose',pck:'Pck',packung:'Pck',packungen:'Pck',pkg:'Pck',prise:'Prise',prisen:'Prise',zehe:'Zehe',zehen:'Zehe',scheibe:'Scheibe',scheiben:'Scheibe',becher:'Becher',glas:'Glas',gläser:'Glas',flasche:'Flasche',flaschen:'Flasche'};
@@ -547,11 +556,34 @@ const CATO=['O','M','F','B','T','C','G','D','K','N','H','P','L','Z','S'];
 const CATL={O:'Obst & Gemüse',M:'Milch & Kühlregal',F:'Fleisch & Fisch',B:'Brot & Backwaren',T:'Nudeln, Reis & Backzutaten',C:'Konserven & Saucen',G:'Gewürze & Öle',D:'Getränke',K:'Tiefkühl',N:'Nüsse & Snacks',H:'Haushalt & Reinigung',P:'Drogerie & Körperpflege',L:'Baby & Kind',Z:'Tierbedarf',S:'Sonstiges'};
 let uidc=0;const uid=()=>Date.now()+(++uidc);
 const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+const ingFlat=t=>t.replace(/[ -]/g,'').replace(/so(ß|ss)e/g,'sauce');
+const ING_FLAT=new Map();ING_MAP.forEach((e,k)=>{const f=ingFlat(k);if(!ING_FLAT.has(f))ING_FLAT.set(f,e)});
 function ingFind(name){
   const k=String(name).toLowerCase().trim().replace(/\s+/g,' ');if(!k)return null;
   if(ING_MAP.has(k))return ING_MAP.get(k);
-  for(const cut of [1,2,3]){if(k.length>cut+3){const w=k.slice(0,-cut);if(ING_MAP.has(w))return ING_MAP.get(w)}}
+  // nur echte Beugung: „Salbeitee“ ist kein Salbei
+  for(const x of ['n','e','s','en','er','es','ern']){if(k.length>x.length+3&&k.endsWith(x)){const w=k.slice(0,-x.length);if(ING_MAP.has(w))return ING_MAP.get(w)}}
+  if(k.length>3)for(const x of ['n','e','en','s'])if(ING_MAP.has(k+x))return ING_MAP.get(k+x);
+  // „Slip Einlagen“, „Energy Drink“, „WC-Steine“, „Tomatensoße“
+  const z=ING_FLAT.get(ingFlat(k));if(z)return z;
   return null;
+}
+/* Bereich für Unbekanntes: Das letzte Wort oder dessen Ende entscheidet („Balea Shampoo“, „Kirschjoghurt“) */
+const ING_ENDS=[...ING_MAP.keys()].filter(k=>(k.length>=5||/^(brot|käse|saft|mehl|bier|wein|reis|obst|tofu|salz|deo|dip|seife)$/.test(k))&&!/[ .,]/.test(k)).sort((a,b)=>b.length-a.length);
+const ING_BR=ING_BRANDS.split('\n').flatMap(l=>{const[c,x]=l.split('|');return x.split(',').map(b=>[' '+b+' ',c])}).sort((a,b)=>b[0].length-a[0].length);
+function catGuess(name){
+  const s=' '+String(name).toLowerCase().replace(/\s+/g,' ').trim()+' ',br=ING_BR.find(b=>s.includes(b[0]));if(br)return br[1];
+  const w=String(name).toLowerCase().replace(/[^a-zäöüßéèç0-9-]+/g,' ').trim().split(/\s+/).reverse();
+  if(w.some(x=>/^(tk|tiefgekühlt.*|tiefkühl.*|gefroren.*)$/.test(x)))return'K';
+  if(w.length>1){if(w.some(x=>/^(baby|babys|pre)$/.test(x)))return'L';if(w.some(x=>/^(katzen|katze|hunde|hund)$/.test(x)))return'Z'}
+  const wh=ING_WHOLE.find(p=>p[0].test(s.trim()));if(w.length>1&&wh)return wh[1];
+  // Bei „Reiswaffeln Schoko“ zählt das erste Wort, bei „Paprika Chips“ das letzte: Geschmacksrichtungen hinten zählen nicht
+  while(w.length>1&&(/^\d|^(schoko|vanille|natur|bio|light|frisch|klein|groß|gemischt|basilikum|zitrone|kräuter|erdbeere?|kirsche?|pfirsich|kokos|gesalzen|geräuchert|gerieben|gemahlen|geröstet|zart|mild|scharf|xxl|mini|kg|g|l|ml|er|rot|weiß|grün|gelb|blond|braun|trüb|alkoholfrei|vegan|glutenfrei|laktosefrei|für|mit|ohne|größe)$/.test(w[0])))w.shift();
+  for(const x of w){const e=ingFind(x);if(e)return e.c}
+  for(const x of w){const p=ING_STARTS.find(p=>p[0].test(x));if(p)return p[1]}
+  for(const x of w){const p=ING_TAIL.find(p=>p[0].test(x));if(p)return p[1]}
+  for(const x of w){const k=ING_ENDS.find(k=>x.length>k.length&&(x.endsWith(k)||x.replace(/(en|n|e|s)$/,'').endsWith(k)));if(k)return ING_MAP.get(k).c}
+  return 'S';
 }
 function ingKey(name){
   const e=ingFind(name);if(e)return e.n.toLowerCase();
@@ -560,10 +592,9 @@ function ingKey(name){
 }
 function ingSuggest(q,limit=6){
   const t=String(q).toLowerCase().trim();if(!t)return[];
-  const out=[];
-  for(const e of ING_LIST){if(e.names.some(n=>n.startsWith(t)))out.push(e)}
-  for(const e of ING_LIST){if(out.length>=limit)break;if(!out.includes(e)&&e.names.some(n=>n.includes(t)))out.push(e)}
-  return out.slice(0,limit);
+  // Reihenfolge: genau, Name beginnt so, anderer Name beginnt so, ein Wort beginnt so, kommt irgendwo vor
+  const rank=e=>{const n=e.names;return n.includes(t)?0:n[0].startsWith(t)?1:n.some(x=>x.startsWith(t))?2:n.some(x=>x.includes(' '+t)||x.includes('-'+t))?3:n.some(x=>x.includes(t))?4:9};
+  return ING_LIST.map((e,i)=>[rank(e),i,e]).filter(x=>x[0]<9).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).slice(0,limit).map(x=>x[2]);
 }
 function toBase(q,u){if(q==null)return{q:null,u};if(u==='kg')return{q:q*1000,u:'g'};if(u==='l')return{q:q*1000,u:'ml'};return{q,u}}
 const fmtNum=n=>String(Math.round(n*100)/100).replace('.',',');
@@ -582,10 +613,15 @@ function parseShopText(t){
   if(UNIT_ALIAS[first]&&w.length>1)return{q,u:UNIT_ALIAS[first],name:w.slice(1).join(' ')};
   return{q,u:'',name:rest};
 }
+// „2 Milch“ meint beim Einkaufen zwei Packungen, nicht 2 ml
+function shopUnit(ps){
+  if(ps.u||ps.q==null)return ps.u;const e=ingFind(ps.name);if(!e||!['g','ml','EL','TL','Prise','Zehe'].includes(e.u)||(ps.q>=20&&['g','ml'].includes(e.u)))return ps.u;
+  return['O','G','C'].includes(e.c)?'Stk':'Pck';
+}
 let shopCatPick='';
 function mkShop(name,q,u,p,rec){
   const e=ingFind(name),unit=u||(q!=null&&e?e.u:''),b=toBase(q==null?null:Math.round(q*100)/100,unit);
-  return{id:uid(),name:e?e.n:cap(String(name).trim()),key:ingKey(name),q:b.q,u:b.u||'',p:!!p,cat:shopCatPick||(settings.cats&&settings.cats[ingKey(name)])||(e?e.c:'S'),r:rec?[rec]:[],done:false};
+  return{id:uid(),name:e?e.n:cap(String(name).trim()),key:ingKey(name),q:b.q,u:b.u||'',p:!!p,cat:shopCatPick||(settings.cats&&settings.cats[ingKey(name)])||(e?e.c:catGuess(name)),r:rec?[rec]:[],done:false};
 }
 function addToShop(name,q,u,p,rec){
   const it=mkShop(name,q,u,p,rec);
@@ -1045,7 +1081,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('submit',e=>{
   if(e.target.id!=='sform')return;
   e.preventDefault();const v=$('sname').value.trim();if(!v)return;
-  const ps=parseShopText(v);if(shopCatPick&&!ingFind(ps.name)){settings.cats=settings.cats||{};settings.cats[ingKey(ps.name)]=shopCatPick;saveC()}addToShop(ps.name,ps.q,ps.u,false,'');shopCatPick='';saveS();render();$('sname').focus();
+  const ps=parseShopText(v);if(shopCatPick&&!ingFind(ps.name)){settings.cats=settings.cats||{};settings.cats[ingKey(ps.name)]=shopCatPick;saveC()}addToShop(ps.name,ps.q,shopUnit(ps),false,'');shopCatPick='';saveS();render();$('sname').focus();
 });
 document.addEventListener('change',e=>{
   const t=e.target;if(!t.dataset)return;
