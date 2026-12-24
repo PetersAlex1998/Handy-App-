@@ -98,7 +98,7 @@ const Fit=(()=>{
   /* Einträge aus der Zeit ohne Anmeldung oder aus einer Sicherung: nur Fehlendes ergänzen */
   function addMissing(recs){
     st();let n=0;
-    Object.entries(recs||{}).forEach(([id,d])=>{if(/^(profile|favs|day:\d{4}-\d\d-\d\d|(plan|ex|habit):[a-z0-9]{1,30})$/.test(id)&&d&&typeof d==='object'&&!S.recs[id]){S.recs[id]=d;S.dirty[id]=-1;n++}});
+    Object.entries(recs||{}).forEach(([id,d])=>{if(/^(profile|favs|day:\d{4}-\d\d-\d\d|(plan|ex|habit):[a-z0-9]{1,30}|focus|rev:\d{4}-\d\d-\d\d)$/.test(id)&&d&&typeof d==='object'&&!S.recs[id]){S.recs[id]=d;S.dirty[id]=-1;n++}});
     if(n){Object.values(S.recs).forEach(d=>{if(d.img&&d.img!=='idb'&&!d.img.startsWith('data:image/'))d.img=''});S.last=T0;persist();touch()}return n;
   }
   async function adopt(){                 // samt Fotos eigener Übungen, die unter dem Schlüssel „lokal“ liegen
@@ -214,9 +214,9 @@ const Fit=(()=>{
   function renderFit(){
     if(!date||date>today())date=today();
     const t=today(),isT=date===t;
-    setTop('Fit',{today:'Dein Tag auf einen Blick',train:'Dein Trainingsplan',streak:'Dranbleiben zählt',hist:'So entwickelst du dich'}[seg]);
-    let h=`<div class="seg">${[['today','Tag'],['train','Training'],['streak','Serien'],['hist','Verlauf']].map(([k,n])=>`<button data-f="seg|${k}" class="${seg===k?'on':''}">${n}</button>`).join('')}</div>`+banner();
-    h+=seg==='today'?dayHTML(t,isT):seg==='train'?Train.trainHTML():seg==='streak'?Train.streaksHTML():histHTML();
+    setTop({today:'Heute',train:'Training',streak:'Dein Weg',hist:'Verlauf'}[seg],{today:'Kleine Schritte zählen',train:'Dein Trainingsplan',streak:'Jeden Tag ein bisschen besser',hist:'So entwickelst du dich'}[seg]);
+    let h=`<div class="seg">${[['today','Tag'],['train','Training'],['streak','Weg'],['hist','Verlauf']].map(([k,n])=>`<button data-f="seg|${k}" class="${seg===k?'on':''}">${n}</button>`).join('')}</div>`+banner();
+    h+=seg==='today'?dayHTML(t,isT):seg==='train'?Train.trainHTML():seg==='streak'?Train.pathHTML():histHTML();
     h+=`<p class="hint" style="margin:22px 2px 0;text-align:center">${statusTxt()}</p>`;
     $('view').innerHTML=h;
   }
@@ -235,8 +235,11 @@ const Fit=(()=>{
     h+=pl.map(m=>{const r=m.rid?recOf(m.rid):null,k=r?kcalTxt(r):'';return `<div class="fplan"><span><small>${SLOTL[m.slot]} geplant</small><b>${esc(m.title)}</b><small>${k?k+' pro Portion':'Nährwerte unbekannt'}</small></span>${F('eatplan|'+m.id,ic('check',16,2.6)+' Gegessen','nbtn main')}</div>`}).join('');
     h+=(o.eat||[]).map(e=>`<div class="feat">${F('entry|'+e.id,`<span>${esc(e.n)}${num(e.q,1)!==1?` <small>${de(e.q,2)}×</small>`:''}</span><b>${de(Math.round(num(e.k)*num(e.q,1)))}</b>`,'fent')}</div>`).join('');
     if(num(o.cola)>0&&p.colaZero!==true)h+=`<div class="feat"><span class="fent"><span>Cola, ${de(o.cola)} ml</span><b>${de(Math.round(num(o.cola)*.42))}</b></span></div>`;
+    if(isT&&!meals.some(m=>m.date===date&&m.slot==='A'))h+=`<button type="button" class="link" data-madd="${date}|A" style="margin-top:12px">Abendessen für heute planen</button>`;
     h+=F('open|food',ic('plus',18,2.2)+' Essen eintragen','btn main')+`</div>`;
     h+=Train.todayHTML();
+    h+=F('more',(more?'Weniger zeigen':'Bewegung und Gewicht eintragen')+' '+ic(more?'x':'chevR',16,2),'btn',`aria-expanded="${more}"`);
+    if(!more)return h;
     // Bewegung
     const wm=weekMins(date),mg=moveGoal();
     h+=`<div class="card fcard"><div class="fh"><b>Bewegung</b><span>${de(wm)} von ${de(mg)} Min. diese Woche${wm>=mg?' '+ic('check',15,3):''}</span></div>${bar(wm,mg,'Bewegung')}${(o.move||[]).map(m=>`<div class="feat"><span class="fent"><span>${esc(m.t)}</span><b>${de(m.min)} Min.</b></span>${F('movedel|'+m.id,ic('x',16,2),'fx',`aria-label="${esc(m.t)} entfernen"`)}</div>`).join('')}<div class="frow2">${F('movequick|Spaziergang|30','Spaziergang 30','btn')}${F('open|move',ic('plus',16,2.2)+' Aktivität','btn main')}</div></div>`;
@@ -245,6 +248,7 @@ const Fit=(()=>{
     h+=`<div class="card fcard"><div class="fh"><b>Gewicht</b><span>${l?'Trend '+de(l.t,1)+' kg':'Noch kein Eintrag'}</span></div><div class="fw"><input id="fit-w" type="text" inputmode="decimal" placeholder="${l?de(l.w,1):'z. B. 82,4'}" value="${num(o.w)?de(o.w,1):''}" aria-label="Gewicht in Kilogramm"><span>kg</span>${F('weight','Speichern','btn main')}</div>${F('open|body','Körpermaße eintragen','link')}</div>`;
     return h;
   }
+  let more=false;
   const MEAS=[['taille','Taille','cm'],['bauch','Bauch','cm'],['huefte','Hüfte','cm'],['brust','Brust','cm'],['arm','Oberarm','cm'],['bein','Oberschenkel','cm'],['kfa','Körperfett','%']];
   function chart(){
     const all=trend(),from=addDays(today(),-90),l=all.filter(x=>x.d>=from);
@@ -279,7 +283,7 @@ const Fit=(()=>{
     h+=`<div class="sec"><h2>Gewicht</h2><span class="meta">letzte 90 Tage</span></div><div class="card fcard">${chart()}`;
     if(tr.length>1){const d=r1(tr[tr.length-1].t-tr[0].t),gw=num(p.gw),left=r1(tr[tr.length-1].t-gw);h+=`<p class="fnote">Seit dem Start: <b>${d>0?'+':d<0?'−':'±'}${de(Math.abs(d),1)} kg</b>${gw>0&&p.goal!=='halten'?left>0?`, noch ${de(left,1)} kg bis zum Ziel`:', Ziel erreicht':''}.</p>`}
     if(g.c&&g.c.plan&&tr.length){const pl=g.c.plan,l=tr[tr.length-1],di=r1(l.t-planW(pl,l.d));
-      h+=`<p class="fnote"><b>Dein Plan:</b> ${de(pl.gw,1)} kg bis ${lang(pl.by)}. ${Math.abs(di)<=.3?'Du liegst genau im Plan.':di<0?`Du bist dem Plan ${de(-di,1)} kg voraus.`:`Du liegst ${de(di,1)} kg hinter dem Plan.`}</p>${di>.5?F('replan','Plan ab heute neu berechnen','btn'):''}`}
+      h+=`<p class="fnote"><b>Dein Plan:</b> ${de(pl.gw,1)} kg bis ${lang(pl.by)}. ${Math.abs(di)<=.3?'Du liegst genau im Plan.':di<0?`Du bist dem Plan ${de(-di,1)} kg voraus.`:`Der Plan ist dir gerade ${de(di,1)} kg voraus. Das ist kein Rückschritt: Rechne ihn einfach neu und mach in deinem Tempo weiter.`}</p>${di>.5?F('replan','Plan ab heute neu berechnen','btn'):''}`}
     h+=`</div>`;
     const usual=num(p.colaMl);
     h+=`<div class="sec"><h2>Nicht getrunkene Cola</h2></div><div class="card fcard">`;
@@ -400,6 +404,7 @@ const Fit=(()=>{
     const i=arg.indexOf('|'),a=i<0?arg:arg.slice(0,i),v=i<0?'':arg.slice(i+1);
     if(Train.click(a,v))return;
     if(a==='seg'){seg=v;window.scrollTo(0,0);render()}
+    else if(a==='more'){more=!more;render()}
     else if(a==='date'){date=addDays(date,+v);if(date>today())date=today();render()}
     else if(a==='by'){$('fp-by').value=+v?addDays(today(),+v*7):'';calcView()}
     else if(a==='replan'){const w=curW();if(w)edit('profile',o=>{o.from=today();o.w0=w});render();toast('Plan ab heute neu berechnet',true)}
@@ -465,7 +470,7 @@ const Fit=(()=>{
     h.setAttribute('x1',p[0]);h.setAttribute('x2',p[0]);h.setAttribute('visibility','visible');
     c.querySelector('.fcap').textContent=`${p[2]}: Trend ${p[3]} kg, gewogen ${p[4]} kg`;
   }
-  const core={prof,num,r1,de,clamp,who,rec,day,edit,editDay,list,dates,F,bar,opts,inp,val,nv,okBtn,waterGoal,open,body,render:()=>render(),sheet:()=>sh,date:()=>date||today(),
+  const core={snz:(k,v)=>{const s=st();if(v){s.snz=Object.assign({},s.snz,{[k]:v});persist()}return(s.snz||{})[k]},prof,num,r1,de,clamp,who,rec,day,edit,editDay,list,dates,F,bar,opts,inp,val,nv,okBtn,waterGoal,open,body,render:()=>render(),sheet:()=>sh,date:()=>date||today(),
     title:k=>{$('sh-title').textContent=TITLE[k]||Train.TITLE[k]},show:(s,d)=>{seg=s;if(d)date=d;go('fit')}};
   return{core,images,closed:()=>{const s=sh;sh={};Train.closed(s)},render:renderFit,click,submit,input,hover,sync,moreHTML,nutCard,kcalTxt,exportData,importData,calc};
 })();

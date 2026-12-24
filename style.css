@@ -530,3 +530,28 @@ details.tbl td{padding:7px 4px;border-bottom:1px solid var(--line);font-variant-
 .restb .na,.holdb .na{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;width:100%;margin-top:4px}
 .restb .nbtn,.holdb .nbtn{background:none;color:var(--on-accent);border-color:rgba(254,246,233,.4);padding:12px 4px;font-size:13.5px}
 .restb .nbtn.main,.holdb .nbtn.main{background:var(--soft);color:var(--text)}
+/* Kleine Schritte */
+.qgrid.two2{grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column}
+.qt.fo .qb{min-height:128px;border-color:var(--soft);padding:14px 8px 12px}
+.qt.fo.on .qb{border-color:var(--accent)}
+.qt.fo.slip .qb{border-color:var(--muted)}
+.qt.fo .qb b{font-size:16px}
+.qt.fo .qb small{font-size:12.5px}
+.wnote{margin:4px 2px 0;font-size:14px;color:var(--msoft)}
+.lad{display:flex;gap:6px;margin:14px 0 4px}
+.lad span{flex:1;min-width:0}
+.lad i{display:block;height:10px;border-radius:9px;background:var(--line)}
+.lad .g i{background:var(--accent)}
+.lad .now i{background:var(--soft);box-shadow:inset 0 0 0 2px var(--accent)}
+.lad small{display:block;font-size:11.5px;color:var(--muted);margin-top:3px}
+.lad .now small{color:var(--text);font-weight:600}
+.fslot{background:var(--soft);border-radius:18px;padding:2px 12px 14px;margin-top:12px}
+.fslot select,.fslot input{width:100%}
+.rowsc{padding-top:4px;padding-bottom:4px}
+.rvr{padding:8px 0;border-bottom:1px solid var(--line)}
+.rvr:last-child{border-bottom:0}
+.rvr small{color:var(--muted)}
+.rvr p{margin:2px 0 0;font-size:14.5px;word-break:break-word}
+.fw .btn{flex:none}
+.cleg{font-size:12px;gap:5px}
+.cleg i{margin-left:5px}
