@@ -21,6 +21,8 @@ up:'<path d="M12 16V4M7 8l5-5 5 5M4 20h16"/>',
 copy:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>',
 trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
 x:'<path d="M6 6l12 12M18 6L6 18"/>',
+dumb:'<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>',
+play:'<path d="M8 5l11 7-11 7z"/>',
 sliders:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
 plate:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/>',
 home:'<path d="M4 11l8-7 8 7v9a1 1 0 01-1 1h-4v-6h-6v6H5a1 1 0 01-1-1z"/>',
@@ -82,7 +84,7 @@ async function doSyncImages(){
   books.forEach(b=>{if(b.cover&&b.cover.startsWith('data:'))want.set('b:'+b.id,b.cover)});
   let changed=false;
   for(const [k,v] of want){if(imgConf.get(k)!==v&&await imgDB.set(k,v)){imgConf.set(k,v);changed=true}}
-  for(const k of await imgDB.keys()){if(!want.has(k)&&!pendKeys.has(k)){await imgDB.del(k);imgConf.delete(k)}}
+  for(const k of await imgDB.keys()){if(!want.has(k)&&!pendKeys.has(k)&&!String(k).startsWith('f:')){await imgDB.del(k);imgConf.delete(k)}}
   if(changed){put(K.x,recipes);put(K.bk,books)}      // jetzt ohne die großen Bilder
 }
 const put=(k,v)=>{
@@ -235,10 +237,10 @@ function applyRecipeImport(){
 /* ---------- Navigation und Darstellung ---------- */
 let view='meals';
 const TABS=[['fit','Fit','flame'],['meals','Essen','plate'],['recipes','Rezepte','book'],['shop','Einkauf','cart'],['more','Mehr','more']];
-const GROUPS={meals:'meals',recipes:'recipes',rcol:'recipes',recipe:'recipes',shop:'shop',fit:'fit'};
+const GROUPS={meals:'meals',recipes:'recipes',rcol:'recipes',recipe:'recipes',shop:'shop',fit:'fit',train:'fit'};
 const group=v=>v==='cook'?(cookFrom==='meals'?'meals':'recipes'):(GROUPS[v]||'more');
 let wl=null;
-const needLock=()=>view==='cook'||(view==='shop'&&shopMode==='store');
+const needLock=()=>view==='cook'||view==='train'||(view==='shop'&&shopMode==='store');
 async function wakeLock(on){try{if(on&&'wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}else if(!on&&wl){await wl.release();wl=null}}catch(e){wl=null}}
 function setTop(title,sub,o={}){
   $('crumb').innerHTML=o.back?`<button class="back" data-back="1">${ic('chevL',18,2)}${o.back}</button>`:'';
@@ -255,10 +257,10 @@ function fabInfo(){
   return null;
 }
 function render(){
-  $('view').className='wrap'+(view==='shop'&&shopMode==='store'?' store':'');
+  $('view').className='wrap'+(view==='shop'&&shopMode==='store'?' store':'');document.body.classList.toggle('intrain',view==='train');
   wakeLock(needLock());
   const f=fabInfo();$('fab').hidden=!f;if(f){$('fab').innerHTML=ic('plus',28,2.2);$('fab').setAttribute('aria-label',f[1])}
-  ({meals:renderMeals,recipes:renderRecipes,rcol:renderCollection,recipe:renderRecipe,cook:renderCook,shop:renderShop,fit:Fit.render,more:renderMore})[view]();
+  ({meals:renderMeals,recipes:renderRecipes,rcol:renderCollection,recipe:renderRecipe,cook:renderCook,shop:renderShop,fit:Fit.render,train:Train.renderRun,more:renderMore})[view]();
   const g=typeof Sync!=='undefined'?Sync.guard():null;
   let top='';
   if(storeFail)top+=`<div class="card warnbox"><b>Speicher voll: Änderungen werden nicht gespeichert</b><p>Der Speicher dieses Handys für die App ist voll. Lade jetzt unter „Mehr“ eine Sicherung herunter und verkleinere die Fotos. Der Abgleich ist angehalten, damit nichts verloren geht.</p><button class="btn main" data-go="more">Zu „Mehr“</button></div>`;
@@ -336,7 +338,7 @@ function renderMore(){
   if(backupText)h+=`<textarea id="btext" readonly aria-label="Sicherung als Text">${esc(backupText)}</textarea>`;
   h+=`</div>`;
   if(hasLegacy())h+=`<div class="sec"><h2>Ausgeblendet</h2></div><div class="card"><p class="hint" style="margin:0">Aufgaben, Gewohnheiten, Notizen, Projekte und Rückblicke sind ausgeblendet. Deine früheren Einträge bleiben erhalten und stecken in jeder Sicherung.</p></div>`;
-  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 45</p>`;
+  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 46</p>`;
   $('view').innerHTML=h;
 }
 
@@ -837,6 +839,7 @@ $('b-file').addEventListener('change',async e=>{
   const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
   try{sheetCover=await coverFromFile(f,360,0.7);renderCover()}catch(err){toast('Das Bild konnte nicht geladen werden.',true)}
 });
+$('fitform').addEventListener('change',e=>Train.change(e.target));
 $('fitform').addEventListener('submit',e=>{e.preventDefault();Fit.submit()});
 $('view').addEventListener('pointermove',Fit.hover);$('view').addEventListener('pointerdown',Fit.hover);
 $('sugform').addEventListener('submit',e=>{e.preventDefault();const n=sugN,c=new Set(sugCu),mr=sugMin,mn=sugMain;closeSheet();suggestWeek(n,c,mr,mn)});
@@ -893,7 +896,7 @@ function openSheet(mode,id,pre){
   $('sheet').hidden=false;document.body.classList.add('lock');
   if(!id&&mode!=='fit')setTimeout(()=>{try{if(!$('sheet').hidden&&!$('sheet').contains(document.activeElement))$(mode==='recipe'?'r-name':mode==='meal'?'m-q':'tpl-ok').focus()}catch(e){}},60);
 }
-function closeSheet(){$('sheet').hidden=true;document.body.classList.remove('lock');sheet={mode:null,id:null}}
+function closeSheet(){const wasFit=sheet.mode==='fit';$('sheet').hidden=true;document.body.classList.remove('lock');sheet={mode:null,id:null};if(wasFit)Fit.closed()}
 $('sh-x').innerHTML=ic('x',18,2);
 $('tplform').addEventListener('submit',e=>{
   e.preventDefault();
@@ -968,7 +971,7 @@ document.addEventListener('click',e=>{
   // Navigation
   if(D.nav){go(D.nav);return}
   if(D.go){go(D.go);return}
-  if(D.back){if(view==='cook')go(cookFrom==='recipe'?'recipe':'meals');else if(view==='recipe')go('rcol');else go('recipes');return}
+  if(D.back){if(view==='train')go('fit');else if(view==='cook')go(cookFrom==='recipe'?'recipe':'meals');else if(view==='recipe')go('rcol');else go('recipes');return}
   if(D.rcol){recCol=D.rcol;recGang='';filtOpen=false;go('rcol');return}
   if(D.bnew){openSheet('book');return}
   if(D.bedit){openSheet('book',D.bedit);return}
@@ -1039,6 +1042,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.closest&&t.closest('#fitform'))Fit.input(t);
+  else if(t.dataset&&t.dataset.r!==undefined)Train.input(t);
   else if(t.id==='sname')updateShopSug();
   else if(t.id==='r-iname')updateIngSug();
   else if(t.id==='rt-range'){ratingTmp=Math.round(parseFloat(t.value)*10)/10;$('rt-val').innerHTML=rateTxt(ratingTmp)+' <small>von 10</small>';const sb=$('rt-save');if(sb)sb.disabled=false}
@@ -1061,7 +1065,7 @@ async function hydrateImages(){
     if(v){it[f]=v;imgConf.set(k,v)}else miss.push(k);
     pendKeys.delete(k);
   }
-  imagesReady=true;
+  imagesReady=true;Fit.images();
   if(miss.length){try{Sync.markMissing(miss)}catch(e){}}
   render();
   doSyncImages();
