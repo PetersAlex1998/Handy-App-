@@ -4,7 +4,9 @@
    Falsches kommt am nächsten Tag wieder, Richtiges in immer größeren Abständen. */
 const Learn=(()=>{
   const C=Fit.core,{num,de,rec,edit,F}=C,N=7,GAP=[1,3,7,21,60];
-  const TOP=[['ge','Geschichte'],['ek','Erdkunde'],['ma','Mathe'],['na','Natur & Technik'],['ku','Sprache & Kultur'],['wi','Wirtschaft & Politik'],['co','Controlling']];
+  const TOP=[['ge','Geschichte'],['po','Politik'],['ek','Erdkunde'],['na','Natur & Mensch'],['er','Erfindungen & Technik'],['li','Literatur'],['ku','Kunst, Musik & Religion'],['sp','Sprache'],['al','Alltag, Film & Sport'],['wi','Wirtschaft'],['ma','Mathe'],['co','Controlling']];
+  // Vor Version 57 lagen diese Themen in einem anderen; der alte Lernstand wird dort mitgelesen
+  const OLD={li:'ku',sp:'ku',po:'wi',er:'na'},qOf=t=>Object.assign({},OLD[t]?rec('learn:'+OLD[t]).q:null,rec('learn:'+t).q);
   const NAME=Object.fromEntries(TOP);
   const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=l=>l[rnd(0,l.length-1)];
   const mix=l=>{l=l.slice();for(let i=l.length-1;i>0;i--){const j=rnd(0,i);[l[i],l[j]]=[l[j],l[i]]}return l};
@@ -13,8 +15,25 @@ const Learn=(()=>{
 
   /* ---------- Fester Fragenbestand ---------- */
   const POOL={};
-  Object.keys(QUIZ).forEach(t=>{POOL[t]=QUIZ[t].split('\n').map(z=>{const p=z.split('|');return{id:hash(p[0]+p[1]),t,q:p[0],a:p[1],w:p.slice(2,5),e:p[5]}})});
-  CAPS.forEach((g,i)=>{const l=g.split(';').map(x=>x.split(','));l.forEach(([land,st])=>POOL.ek.push({id:'c'+hash(land),t:'ek',cap:1,q:i===CAPS.length-1?`Wie heißt die Landeshauptstadt von ${land}?`:`Hauptstadt gesucht: ${land}`,a:st,pool:l.map(x=>x[1]).filter(x=>x!==st),e:`${st} ist die Hauptstadt von ${land}.`}))});
+  const add=(t,q)=>{q.t=t;(POOL[t]=POOL[t]||[]).push(q)},big=x=>x.charAt(0).toUpperCase()+x.slice(1);
+  [QUIZ,QUIZ_MORE].forEach(Q=>Object.keys(Q).forEach(t=>Q[t].split('\n').forEach(z=>{const p=z.split('|');add(t,{id:hash(p[0]+p[1]),g:'',q:p[0],a:p[1],w:p.slice(2,5),e:p[5]})})));
+  CAPS.forEach((g,i)=>{const l=g.split(';').map(x=>x.split(',')),de0=i===CAPS.length-1;l.forEach(([land,st])=>{
+    const e=`${st} ist die Hauptstadt von ${land}.`;
+    add('ek',{id:'c'+hash(land),g:'cap',q:de0?`Wie heißt die Landeshauptstadt von ${land}?`:`Hauptstadt gesucht: ${land}`,a:st,pool:l.map(x=>x[1]).filter(x=>x!==st),e});
+    if(!de0)add('ek',{id:'d'+hash(land),g:'cap',q:`Zu welchem Land gehört die Hauptstadt ${st}?`,a:land,pool:l.map(x=>x[0]).filter(x=>x!==land),e})})});
+  // Faktentabellen: jede Zeile ist eine Gruppe, aus der auch die falschen Antworten kommen
+  FACTS.forEach((f,n)=>f.d.split('\n').forEach(z=>{
+    const l=z.split(';').map(x=>x.split('=')),all=[...new Set(l.map(x=>x[1]))],g=f.q.startsWith('Hauptstadt')?'cap':'f'+n;
+    l.forEach(([k,a,x])=>{
+      const e=big(f.e.replace('{0}',k).replace('{1}',a)).replace(/([.?!])\.$/,'$1')+(x?' '+x:'');
+      add(f.t,Object.assign({id:'f'+hash(f.q+k),g,q:f.q.replace('{}',k),a,e},f.y?{yr:1}:{pool:all.filter(y=>y!==a)}));
+      if(f.r)add(f.t,{id:'r'+hash(f.q+k),g:g==='cap'?g:g+'r',q:f.r.replace('{}',a),a:k,e,pool:l.filter(y=>y[1]!==a).map(y=>y[0])});
+    })}));
+  // Falsche Jahreszahlen liegen umso näher, je jünger das Ereignis ist
+  function years(a){
+    const age=2026-a,st=age<60?[1,2,3,4,5,6]:age<160?[2,3,4,6,8,10,12]:age<600?[5,8,10,15,20,30]:[15,20,30,40,60,80];
+    return mix(st.flatMap(x=>[a-x,a+x])).filter(y=>y>0&&y<2026).slice(0,3).map(String);
+  }
 
   /* ---------- Rechenaufgaben: jedes Mal neue Zahlen ---------- */
   const eur=n=>de(n)+' €',pc=n=>de(n,1)+' %';
@@ -63,32 +82,37 @@ const Learn=(()=>{
   /* ---------- Runde zusammenstellen ---------- */
   const active=()=>{const off=rec('learn').off||[];const l=TOP.map(x=>x[0]).filter(k=>!off.includes(k));return l.length?l:TOP.map(x=>x[0])};
   function choose(t,used){
-    const o=rec('learn:'+t).q||{},hid=rec('learn').hide||[],td=today(),l=mix((POOL[t]||[]).filter(q=>!used.has(q.id)&&!hid.includes(q.id)));
+    const o=qOf(t),hid=rec('learn').hide||[],td=today(),l=mix((POOL[t]||[]).filter(q=>!used.has(q.id)&&!hid.includes(q.id)));
     const due=l.filter(q=>o[q.id]&&o[q.id][1]<=td);
     if(t==='ma')return calc(t);
     if(due.length)return due[0];
     if(t==='co'&&Math.random()<.4)return calc(t);
-    const neu=l.filter(q=>!o[q.id]);                            // Hauptstädte sollen Erdkunde nicht allein bestimmen
-    if(neu.length){const c=neu.filter(q=>q.cap),n=neu.filter(q=>!q.cap);return c.length&&n.length?(Math.random()<.5?c:n)[0]:neu[0]}
+    const neu=l.filter(q=>!o[q.id]);
+    if(neu.length){                                              // erst die Art der Frage ziehen, damit große Tabellen nicht alles bestimmen
+      const m=new Map();neu.forEach(q=>m.set(q.g,(m.get(q.g)||[]).concat(q)));
+      const w=[...m.values()].map(x=>[x,Math.sqrt(x.length)*(x[0].g===''?1.5:1)]);let r=Math.random()*w.reduce((n,x)=>n+x[1],0);
+      for(const[x,k]of w){r-=k;if(r<=0)return x[0]}return neu[0];
+    }
     if(t==='co')return calc(t);
     return l.sort((a,b)=>o[a.id][1]<o[b.id][1]?-1:1)[0]||null;
   }
   function start(only){
-    const a=NAME[only]?[only]:active(),used=new Set(),l=[];let order=[];
+    const a=NAME[only]?[only]:active(),used=new Set(),l=[];
+    let order=mix(a);const d=order.filter(t=>dueN([t])).slice(0,3);order=order.filter(t=>!d.includes(t)).concat(d);   // Themen mit Wiederholungen sicher dabei
     for(let g=0;l.length<N&&g<60;g++){
       if(!order.length)order=mix(a);
-      const q=choose(order.pop(),used);if(!q||(!q.id&&l.some(x=>x.q===q.q)))continue;
+      const q=choose(order.pop(),used);if(!q||l.some(x=>x.q===q.q))continue;
       if(q.id)used.add(q.id);
-      l.push(Object.assign({},q,{o:mix([q.a].concat(q.pool?mix(q.pool).slice(0,3):q.w))}));
+      l.push(Object.assign({},q,{o:mix([q.a].concat(q.yr?years(+q.a):q.pool?mix(q.pool).slice(0,3):q.w))}));
     }
-    if($('sheet').hidden)C.open('learn');R={l,i:0,sel:null,res:[],only};C.body();C.title('learn');top();
+    if($('sheet').hidden)C.open('learn');R={l:mix(l),i:0,sel:null,res:[],only};C.body();C.title('learn');top();
   }
   function answer(k){
     if(!R||R.sel!==null)return;const q=R.l[R.i],ok=q.o[k]===q.a;if(q.o[k]===undefined)return;
-    R.sel=k;R.res.push(ok);
+    R.sel=k;R.res.push(ok);const old=qOf(q.t);
     edit('learn:'+q.t,o=>{
       o.n=num(o.n)+1;if(ok)o.a=num(o.a)+1;
-      if(q.id){o.q=o.q||{};const b=ok?Math.min(GAP.length-1,(o.q[q.id]?o.q[q.id][0]:0)+1):0;o.q[q.id]=[b,addDays(today(),GAP[b])]}
+      if(q.id){o.q=o.q||{};const b=ok?Math.min(GAP.length-1,(old[q.id]?old[q.id][0]:0)+1):0;o.q[q.id]=[b,addDays(today(),GAP[b])]}
       else{o.s=ok?Math.max(0,num(o.s))+1:Math.min(0,num(o.s))-1;if(o.s>=3){o.l=Math.min(2,num(o.l)+1);o.s=0}else if(o.s<=-2){o.l=Math.max(0,num(o.l)-1);o.s=0}}
     });
     if(R.res.length===R.l.length)edit('learn',o=>{const t=today(),r=Object.assign({},o.r);r[t]=num(r[t])+1;Object.keys(r).forEach(d=>{if(d<addDays(t,-60))delete r[d]});o.r=r});
@@ -98,7 +122,7 @@ const Learn=(()=>{
 
   /* ---------- Anzeige ---------- */
   const rounds=n=>{const r=rec('learn').r||{};let s=0;for(let i=0;i<n;i++)s+=num(r[addDays(today(),-i)]);return s};
-  const dueN=a=>{const td=today(),hid=rec('learn').hide||[];return a.reduce((n,t)=>{const o=rec('learn:'+t).q||{},ids=new Set((POOL[t]||[]).map(q=>q.id));return n+Object.keys(o).filter(k=>ids.has(k)&&!hid.includes(k)&&o[k][1]<=td).length},0)};
+  const dueN=a=>{const td=today(),hid=rec('learn').hide||[];return a.reduce((n,t)=>{const o=qOf(t),ids=new Set((POOL[t]||[]).map(q=>q.id));return n+Object.keys(o).filter(k=>ids.has(k)&&!hid.includes(k)&&o[k][1]<=td).length},0)};
   const topicsHTML=()=>{const a=active();return `<p class="hint" style="margin:0 0 12px">Diese Themen kommen in der gemischten Runde vor.</p><div class="lqt">${TOP.map(([k,n])=>{const on=a.includes(k);return F('lqt|'+k,n,'chip'+(on?' on':''),`aria-pressed="${on}"`)}).join('')}</div>${F('lqend','Fertig','btn main')}`};
   const roundsTxt=n=>n===1?'eine Runde':n+' Runden';
   /* Gamecenter: Unterseite von „Mehr“. Weitere Spiele kommen als eigene Karte dazu. */
@@ -107,7 +131,7 @@ const Learn=(()=>{
     const h1=rounds(1),w=rounds(14),due=dueN(active());
     setTop('Gamecenter',h1?`Heute ${roundsTxt(h1)} gespielt`:'Heute noch nicht gespielt',{back:from==='fit'?'Heute':'Mehr'});
     $('view').innerHTML=`<div class="ask"><div class="ah"><span class="ni">${ic('game',22,1.8)}</span><h2>Wissensrunde</h2></div><p>Sieben Fragen quer durch deine Themen, etwa zwei Minuten.${due?` ${due===1?'Eine Frage kommt':due+' Fragen kommen'} zur Wiederholung dran.`:''}</p><div class="ab">${F('lqgo|','Runde starten','abtn main')}${F('lqtop','Themen wählen','abtn')}</div></div>
-      <div class="sec"><h2>Nur ein Thema</h2></div><div class="lqg">${TOP.map(([k,n])=>{const o=rec('learn:'+k);return F('lqgo|'+k,`<b>${n}</b><small>${num(o.n)>=5?Math.round(num(o.a)/num(o.n)*100)+' % richtig':k==='ma'?'Kopfrechnen':k==='co'?'Fachfragen und Rechnen':'Sieben Fragen'}</small>`,'lqc')}).join('')}</div>
+      <div class="sec"><h2>Nur ein Thema</h2></div><div class="lqg">${TOP.map(([k,n])=>{const o=rec('learn:'+k);return F('lqgo|'+k,`<b>${n}</b><small>${num(o.n)>=5?Math.round(num(o.a)/num(o.n)*100)+' % richtig':k==='ma'?'Immer neue Aufgaben':de(POOL[k].length)+' Fragen'}</small>`,'lqc')}).join('')}</div>
       <p class="hint" style="margin:18px 2px 0;text-align:center">${w?`In den letzten 14 Tagen: ${roundsTxt(w)}. `:''}Deine Ergebnisse siehst nur du.</p>`;
   }
   const moreRow=()=>{const n=rounds(1);return F('lqpage|more',`<em>${ic('game',22,1.8)}</em><span>Gamecenter<small>${n?`Heute ${roundsTxt(n)} gespielt`:'Kurze Spiele für zwischendurch'}</small></span><i>${ic('chevR',18,2)}</i>`,'lqrow big')};
@@ -141,5 +165,5 @@ const Learn=(()=>{
     };
     if(!A[a])return false;A[a]();return true;
   }
-  return{click,body,row,page,moreRow,from:()=>from,closed:()=>{R=null;if(view==='games')render()},_:{POOL,MA,CO,TOP}};
+  return{click,body,row,page,moreRow,from:()=>from,closed:()=>{R=null;if(view==='games')render()},_:{POOL,MA,CO,TOP,years,choose}};
 })();
