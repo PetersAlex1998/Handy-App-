@@ -69,7 +69,7 @@ const Guide=(()=>{
   function html(){
     const q=queue(),h=hour(),x=q[0];
     if(!x)return `<div class="ask fin"><span class="ni">${ic('check',20,2.6)}</span><div><b>Für jetzt ist alles erledigt</b><p>${h<11?'Bis später.':h<20?'Heute Abend ab 20 Uhr frage ich kurz, wie der Tag war.':'Bis morgen früh.'}</p></div></div>`;
-    const more=q.length>1?`Danach noch ${q.length-1}`:'';
+    const more=q.length>1?`Noch ${q.length-1} danach`:'';
     if(x.raw)return x.raw+(more?`<p class="amore">${more}</p>`:'');
     return `<div class="ask"><div class="ah"><span class="ni">${ic(x.ic,20,2)}</span><h2>${x.t}</h2></div>${x.p?`<p>${x.p}</p>`:''}<div class="ab">${x.b}</div><div class="af"><span>${more}</span>${F('gskip|'+x.id,'Überspringen','link')}${q.length>2?F('gall','Genug für jetzt','link'):''}</div></div>`;
   }

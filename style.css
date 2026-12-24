@@ -573,9 +573,9 @@ details.tbl td{padding:7px 4px;border-bottom:1px solid var(--line);font-variant-
 .a4 .abtn,.a3 .abtn{padding:8px 2px}
 .a4 .abtn small{font-size:10.5px}
 .panel .abtn{background:var(--soft)}
-.ask .af{display:flex;align-items:center;gap:16px;margin-top:8px;min-height:40px}
-.ask .af span{flex:1;font-size:13px;color:var(--msoft)}
-.ask .af .link{padding:10px 0;color:var(--msoft)}
+.ask .af{display:flex;align-items:center;gap:12px;margin-top:8px;min-height:40px}
+.ask .af span{flex:1;white-space:nowrap;font-size:13px;color:var(--msoft)}
+.ask .af .link{padding:10px 0;font-size:13.5px;color:var(--msoft)}
 .ask.fin{display:flex;align-items:center;gap:12px;padding:14px 16px}
 .fin p{margin:0}
 .amore{margin:4px 2px 0;font-size:13px;color:var(--muted)}
