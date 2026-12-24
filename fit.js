@@ -227,6 +227,15 @@ const Fit=(()=>{
     let h=`<div class="wk-nav">${F('date|-1',ic('chevL',20,2),'','aria-label="Tag zurück"')}<b>${lbl}</b>${F('date|1',ic('chevR',20,2),'','aria-label="Tag vor" '+(isT?'disabled':''))}</div>`;
     if(isT)h+=Guide.html();
     h+=Train.quickHTML();
+    if(isT){
+      h+=Train.todayHTML('run');
+      if(!Train.focus().length)h+=Train.restHTML();
+      const pm=meals.find(m=>m.date===date&&m.slot==='A'&&!(o.eat||[]).some(e=>e.m===m.id));
+      h+=(more?'':F('open|food',`<span><b>${kc(g.kcal?Math.abs(rest):s.k)}</b> kcal ${g.kcal?rest>=0?'übrig':'über dem Ziel':'gegessen'}${pm?`<small>Heute Abend: ${esc(pm.title)}</small>`:''}</span><i>${ic('plus',18,2.2)}</i>`,'kline','aria-label="Essen eintragen"'))
+        +F('more',(more?'Weniger zeigen':'Alles für heute')+' '+ic(more?'x':'chevR',16,2),'btn',`aria-expanded="${more}"`);
+      if(!more)return h;
+    }
+    if(!isT||Train.focus().length)h+=Train.restHTML();
     if(!g.kcal&&!isT)h+=`<div class="nudge next"><div class="nh"><span class="ni">${ic('flame',18,2)}</span><b>Dein Kalorienziel fehlt noch</b></div><p>Fünf Angaben, dann rechnet die App dein persönliches Tagesziel aus.</p><div class="na">${F('open|profile','Ziel einrichten','nbtn main')}</div></div>`;
     // Essen
     h+=`<div class="card fcard">`;
@@ -237,11 +246,9 @@ const Fit=(()=>{
     h+=pl.map(m=>{const r=m.rid?recOf(m.rid):null,k=r?kcalTxt(r):'';return `<div class="fplan"><span><small>${SLOTL[m.slot]} geplant</small><b>${esc(m.title)}</b><small>${k?k+' pro Portion':'Nährwerte unbekannt'}</small></span>${F('eatplan|'+m.id,ic('check',16,2.6)+' Gegessen','nbtn main')}</div>`}).join('');
     h+=(o.eat||[]).map(e=>`<div class="feat">${F('entry|'+e.id,`<span>${esc(e.n)}${num(e.q,1)!==1?` <small>${de(e.q,2)}×</small>`:''}</span><b>${de(Math.round(num(e.k)*num(e.q,1)))}</b>`,'fent')}</div>`).join('');
     if(num(o.cola)>0&&p.colaZero!==true)h+=`<div class="feat"><span class="fent"><span>Cola, ${de(o.cola)} ml</span><b>${de(Math.round(num(o.cola)*.42))}</b></span></div>`;
-    if(isT&&new Date().getHours()<20&&!(o.eat||[]).some(e=>e.s==='A')&&!meals.some(m=>m.date===date&&m.slot==='A'))h+=`<button type="button" class="link" data-madd="${date}|A" style="margin-top:12px">Abendessen für heute planen</button>`;
+    if(isT&&new Date().getHours()<20&&!Guide.has(o,'A')&&!meals.some(m=>m.date===date&&m.slot==='A'))h+=`<button type="button" class="link" data-madd="${date}|A" style="margin-top:12px">Abendessen für heute planen</button>`;
     h+=F('open|food',ic('plus',18,2.2)+' Essen eintragen','btn main')+((o.eat||[]).length?F('full|'+date,o.full?ic('check',16,2.6)+' Tag vollständig':'Das war alles','btn',`aria-pressed="${!!o.full}"`):'')+`</div>`;
-    h+=Train.todayHTML();
-    h+=F('more',(more?'Weniger zeigen':'Bewegung und Gewicht eintragen')+' '+ic(more?'x':'chevR',16,2),'btn',`aria-expanded="${more}"`);
-    if(!more)return h;
+    h+=Train.todayHTML('cards');
     // Bewegung
     const wm=weekMins(date),mg=moveGoal();
     h+=`<div class="card fcard"><div class="fh"><b>Bewegung</b><span>${de(wm)} von ${de(mg)} Min. diese Woche${wm>=mg?' '+ic('check',15,3):''}</span></div>${bar(wm,mg,'Bewegung')}${(o.move||[]).map(m=>`<div class="feat"><span class="fent"><span>${esc(m.t)}</span><b>${de(m.min)} Min.</b></span>${F('movedel|'+m.id,ic('x',16,2),'fx',`aria-label="${esc(m.t)} entfernen"`)}</div>`).join('')}<div class="frow2">${F('movequick|Spaziergang|30','Spaziergang 30','btn')}${F('open|move',ic('plus',16,2.2)+' Aktivität','btn main')}</div></div>`;
@@ -319,7 +326,7 @@ const Fit=(()=>{
     const fv=favs().filter(f=>!s||hit(f.n)),rc=recent().filter(e=>!isFav(e.n)&&(!s||hit(e.n))).slice(0,s?5:8);
     let h='';
     const ds=s?DISHES.map((x,i)=>[x,i]).filter(([x])=>s.split(' ').filter(w=>w.length>2||w===s).every(w=>nutNorm(x[0]).includes(w))).slice(0,6):[];
-    if(!s)h+=`<div class="lbl">Schnell nach Größe</div><div class="a3">${[[400,'Klein'],[600,'Normal'],[850,'Groß']].map(([k,n])=>F(`gsize|${date===today()?Guide.slotNow():''}|${k}`,`${n}<small>${k} kcal</small>`,'abtn')).join('')}</div>`;
+    if(!s)h+=`<div class="lbl">Schnell nach Größe</div><div class="a3">${[[400,'Klein'],[600,'Normal'],[850,'Groß']].map(([k,n])=>F(`gsize|${date===today()?Guide.asked()||Guide.slotNow():''}|${k}`,`${n}<small>${k} kcal</small>`,'abtn')).join('')}</div>`;
     if(ds.length)h+=`<div class="lbl">Fertige Gerichte</div>`+ds.map(([x,i])=>row('log|dish|'+i,x[0].split('~')[0],x[1],kc(x[2])+' kcal')).join('');
     if(fv.length)h+=`<div class="lbl">Favoriten</div>`+fv.map(f=>row('log|fav|'+f.id,f.n,'Ein Tipp trägt es ein',kc(f.k)+' kcal',1)).join('');
     if(rc.length)h+=`<div class="lbl">Zuletzt gegessen</div>`+rc.map(e=>row('log|rec|'+e.n,e.n,'Ein Tipp trägt es ein',kc(e.k)+' kcal',1)).join('');
@@ -396,7 +403,7 @@ const Fit=(()=>{
 
   /* ---------- Aktionen ---------- */
   function addEat(e,msg){
-    const g=goal().kcal,id=uid(),d=date;if(!e.s&&d===today())e=Object.assign({},e,{s:Guide.slotNow()});
+    const g=goal().kcal,id=uid(),d=date;if(d===today())e=Object.assign({},e,Guide.slotFor(e));
     editDay(d,o=>{o.eat=(o.eat||[]).concat(Object.assign({id,q:1},e,{k:r1(e.k),p:r1(num(e.p)),c:r1(num(e.c)),f:r1(num(e.f))}));if(g)o.g=g});
     if(!$('sheet').hidden)closeSheet();
     render();toastUndo((msg||e.n)+' eingetragen',()=>editDay(d,o=>{o.eat=(o.eat||[]).filter(x=>x.id!==id)}));

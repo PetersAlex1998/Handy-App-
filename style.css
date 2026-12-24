@@ -579,3 +579,9 @@ details.tbl td{padding:7px 4px;border-bottom:1px solid var(--line);font-variant-
 .ask.fin{display:flex;align-items:center;gap:12px;padding:14px 16px}
 .fin p{margin:0}
 .amore{margin:4px 2px 0;font-size:13px;color:var(--muted)}
+.kline{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:12px 14px 12px 16px;border:0;border-radius:18px;background:var(--card);color:var(--text);text-align:left;font-size:15px;box-shadow:var(--shadow)}
+.kline span{flex:1;min-width:0;word-break:break-word}
+.kline b{font-family:var(--head);font-size:21px;font-weight:600}
+.kline small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.kline i{flex:none;width:36px;height:36px;border-radius:12px;background:var(--soft);display:grid;place-items:center}
+.fin>div{flex:1;min-width:0}
