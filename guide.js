@@ -29,7 +29,7 @@ const Guide=(()=>{
     const o=day(today()),t=today(),got=new Set((o.eat||[]).map(e=>e.m).filter(Boolean)),sn=(o.eat||[]).filter(e=>e.s===s).map(e=>e.n).join(', ');
     const pl=meals.filter(m=>m.date===t&&m.slot===s&&!got.has(m.id)),us=usual(s).filter(e=>!pl.some(m=>m.title===e.n));
     return{id:'m'+s,ic:'plate',t:s==='F'?'Was gab es zum Frühstück?':s==='M'?'Was gab es heute Mittag?':'Was gab es heute Abend?',p:sn?`Eingetragen ist bisher nur: ${esc(sn)}.`:'Ungefähr reicht. Ein Tipp genügt.',
-      b:pl.map(m=>B('eatplan|'+m.id,esc(m.title),1)).join('')+us.map(e=>B(`guse|${s}|${e.n}`,`${esc(e.n)}<small>${kc(num(e.k))}, wie zuletzt</small>`)).join('')+`<div class="a3">${SIZE.map(([k,n])=>B(`gsize|${s}|${k}`,`${n}<small>${k} kcal</small>`)).join('')}</div>`+`<div class="a2">${B('gfood|'+s,ic('search',16,2)+' Suchen')}${B('gnone|'+s,'Nichts')}</div>`};
+      b:pl.map(m=>B('eatplan|'+m.id,esc(m.title),1)).join('')+us.map(e=>B(`guse|${s}|${e.n}`,`${esc(e.n)}<small>${kc(num(e.k))}, wie zuletzt</small>`)).join('')+`<div class="a3">${SIZE.map(([k,n])=>B(`gsize|${s}|${k}`,`${n}<small>${k} kcal</small>`)).join('')}</div>`+`<div class="a2">${B('gfood|'+s,ic('edit',16,2)+' Genau eintragen')}${B('gnone|'+s,'Nichts')}</div>`};
   }
   /* Alle offenen Fragen in sinnvoller Reihenfolge */
   function queue(){
@@ -105,7 +105,7 @@ const Guide=(()=>{
       gsl:()=>{editDay(t,o=>{o.sl=+v});render();toastUndo(`${de(+v,1)} Stunden eingetragen`,()=>editDay(t,o=>{delete o.sl}))},
       gwa:()=>{const old=day(t).water,ml=+v*1000;Train.around('water',()=>editDay(t,o=>{o.water=ml;o.wq=1}));toastUndo(`${de(+v,1)} Liter eingetragen`,()=>editDay(t,o=>{delete o.wq;if(old===undefined)delete o.water;else o.water=old}))},
       gw:()=>{const w=num(C.val('as-w'));if(w<30||w>350){toast('Bitte ein Gewicht zwischen 30 und 350 kg eintragen.',true);return}editDay(t,o=>{o.w=C.r1(w)});render();toastUndo('Gewicht gespeichert',()=>editDay(t,o=>{delete o.w}))},
-      guse:()=>{const i=v.indexOf('|'),s=v.slice(0,i),e=usual(s).find(x=>x.n===v.slice(i+1));if(e)C.addEat({n:e.n,k:num(e.k),p:num(e.p),c:num(e.c),f:num(e.f),s})},
+      guse:()=>{const i=v.indexOf('|'),s=v.slice(0,i),e=usual(s).find(x=>x.n===v.slice(i+1));if(e)C.addEat({n:e.n,k:num(e.k),p:num(e.p),c:num(e.c),f:num(e.f),s,...(e.parts?{parts:e.parts}:{})})},
       gsize:()=>{const[s,k]=v.split('|'),z=SIZE.find(x=>x[0]===+k);C.addEat({n:`${SL[s]||'Mahlzeit'}, ${z[1].toLowerCase()}`,k:+k,s})},
       gnone:()=>{editDay(t,o=>{o.ms=Object.assign({},o.ms,{[v]:1})});render();toastUndo('Kein '+SL[v],()=>editDay(t,o=>{if(o.ms)delete o.ms[v]}))},
       full:()=>{const f=!day(v).full;editDay(v,o=>{if(f)o.full=1;else delete o.full});render();if(f)toastUndo('Tag vollständig',()=>editDay(v,o=>{delete o.full}))},
