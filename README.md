@@ -1,6 +1,6 @@
 # Mein Alltag – Essen & Einkauf
 
-Persönliche Handy-App (PWA) nur für das Thema Ernährung: Wochenplan, Rezepte, Einkaufsliste (unbedingt kaufen / wahrscheinlich vorrätig, gleiche Zutaten werden zusammengerechnet) und Einkaufsmodus im Laden.
+Persönliche Handy-App (PWA) nur für das Thema Ernährung: Wochenplan mit Vorschlägen (Bücher und Rezepte lassen sich ausnehmen), Rezepte, Einkaufsliste (unbedingt kaufen / wahrscheinlich vorrätig, gleiche Zutaten werden zusammengerechnet) und Einkaufsmodus im Laden.
 
 ## Dateien
 - `index.html` – Gerüst, `style.css` – Design, `app.js` – Logik, `nutrition.js` – Nährwerte (Richtwerte) und Zuordnung der Zutaten, `fit.js` – Reiter „Fit“ (persönlich), `train.js` – Trainingsplan, geführtes Training, Gewohnheiten, Schwerpunkte mit Stufen, Wochenrückblick und Serien, `guide.js` – Begleiter auf der Startseite (eine Frage nach der anderen, passend zur Uhrzeit), `workout.js` – Übungssammlung mit gezeichneten Figuren, `sync.js` – Abgleich, `catalog.js` – Zutatenkatalog und Rezeptvorlagen

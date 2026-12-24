@@ -585,3 +585,13 @@ details.tbl td{padding:7px 4px;border-bottom:1px solid var(--line);font-variant-
 .kline small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
 .kline i{flex:none;width:36px;height:36px;border-radius:12px;background:var(--soft);display:grid;place-items:center}
 .fin>div{flex:1;min-width:0}
+/* Schalter */
+.swrow{display:flex;align-items:center;gap:14px;width:100%;border:0;text-align:left;color:var(--text);margin-top:12px}
+.swrow span{flex:1;min-width:0}
+.swrow b{display:block;font-weight:600}
+.swrow small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.sw{flex:none;width:50px;height:30px;border-radius:99px;background:var(--line);position:relative;transition:background .15s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}
+[aria-checked=true]>.sw{background:var(--accent)}
+[aria-checked=true]>.sw::after{transform:translateX(20px)}
+.crow .cb.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
