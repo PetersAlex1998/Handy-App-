@@ -206,7 +206,6 @@ const Fit=(()=>{
   /* ---------- Seite ---------- */
   const F=(a,l,cls='',x='')=>`<button type="button" class="${cls}" data-f="${esc(a)}" ${x}>${l}</button>`;
   const bar=(v,g,l)=>`<div class="bar5" role="progressbar" aria-label="${l}" aria-valuemin="0" aria-valuemax="${Math.round(g)}" aria-valuenow="${Math.round(v)}"><i style="width:${g?clamp(v/g*100,0,100):0}%"></i></div>`;
-  function weekDots(key){const mk=Train.stat(key).mark;return `<span class="dots">${last(7,date).map(d=>{const v=day(d)[key];return `<i class="${v===0?'on':mk[d]==='j'?'jo':v>0?'miss':''} ${d===date?'now':''}"></i>`}).join('')}</span>`}
   function banner(){
     let h='';
     if(orphan()&&!st().noAdopt)h+=`<div class="card"><b>Einträge ohne Konto gefunden</b><p class="hint" style="margin:6px 0 0">Auf diesem Handy liegen Fitnessdaten von vor der Anmeldung. Gehören sie dir (${esc(who())})?</p><div class="acts" style="margin-top:12px">${F('noadopt','Nein')}${F('adopt','Ja, übernehmen','ok')}</div></div>`;
@@ -225,6 +224,7 @@ const Fit=(()=>{
     const o=day(date),g=goal(),s=sum(date),p=prof(),rest=g.kcal-s.k;
     const lbl=isT?'Heute':date===addDays(t,-1)?'Gestern':new Date(date+'T00:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
     let h=`<div class="wk-nav">${F('date|-1',ic('chevL',20,2),'','aria-label="Tag zurück"')}<b>${lbl}</b>${F('date|1',ic('chevR',20,2),'','aria-label="Tag vor" '+(isT?'disabled':''))}</div>`;
+    h+=Train.quickHTML();
     if(!g.kcal)h+=`<div class="nudge next"><div class="nh"><span class="ni">${ic('flame',18,2)}</span><b>Dein Kalorienziel fehlt noch</b></div><p>Fünf Angaben, dann rechnet die App dein persönliches Tagesziel aus.</p><div class="na">${F('open|profile','Ziel einrichten','nbtn main')}</div></div>`;
     // Essen
     h+=`<div class="card fcard">`;
@@ -237,14 +237,6 @@ const Fit=(()=>{
     if(num(o.cola)>0&&p.colaZero!==true)h+=`<div class="feat"><span class="fent"><span>Cola, ${de(o.cola)} ml</span><b>${de(Math.round(num(o.cola)*.42))}</b></span></div>`;
     h+=F('open|food',ic('plus',18,2.2)+' Essen eintragen','btn main')+`</div>`;
     h+=Train.todayHTML();
-    // Wasser
-    const w=num(o.water),wg=waterGoal();
-    h+=`<div class="card fcard"><div class="fh"><b>Wasser</b><span>${de(w/1000,2)} von ${de(wg/1000,2)} l${w>=wg?' '+ic('check',15,3):''}</span></div>${bar(w,wg,'Wasser')}<div class="frow3">${F('water|-250','−250 ml','btn',w?'':'disabled')}${F('water|250','+250 ml','btn main')}${F('water|500','+500 ml','btn main')}</div></div>`;
-    // Cola und Süßes
-    const hab=(key,title,yes,no,noLbl)=>{const v=o[key];return `<div class="card fcard"><div class="fh"><b>${title}</b>${weekDots(key)}</div>${Train.streakLine(key)}<div class="frow2">${F(key+'|0',(v===0?ic('check',16,2.6)+' ':'')+yes,'btn'+(v===0?' main':''),`aria-pressed="${v===0}"`)}${F(key+'|'+no,noLbl(v),'btn'+(v>0?' had':''),`aria-pressed="${v>0}"`)}</div></div>`};
-    h+=hab('cola','Ohne Cola','Keine Cola','+250',v=>v>0?de(v)+' ml · +250':'Cola getrunken');
-    h+=hab('sweet','Ohne Süßes und Snacks','Nichts Süßes','1',()=>'Hatte etwas');
-    h+=Train.habitsHTML();
     // Bewegung
     const wm=weekMins(date),mg=moveGoal();
     h+=`<div class="card fcard"><div class="fh"><b>Bewegung</b><span>${de(wm)} von ${de(mg)} Min. diese Woche${wm>=mg?' '+ic('check',15,3):''}</span></div>${bar(wm,mg,'Bewegung')}${(o.move||[]).map(m=>`<div class="feat"><span class="fent"><span>${esc(m.t)}</span><b>${de(m.min)} Min.</b></span>${F('movedel|'+m.id,ic('x',16,2),'fx',`aria-label="${esc(m.t)} entfernen"`)}</div>`).join('')}<div class="frow2">${F('movequick|Spaziergang|30','Spaziergang 30','btn')}${F('open|move',ic('plus',16,2.2)+' Aktivität','btn main')}</div></div>`;
@@ -367,6 +359,7 @@ const Fit=(()=>{
       ${inp('fp-man','Eigener Wert in kcal (optional)',num(p.man)||'','leer = berechneter Wert')}
       <p class="hint" style="margin:8px 0 0">Schätzung für gesunde Erwachsene. In Schwangerschaft und Stillzeit, bei Diabetes, Essstörungen oder anderen Erkrankungen kläre dein Ziel bitte ärztlich.</p>
       <div class="two"><div>${inp('fp-water','Wasserziel in Liter',waterGoal()/1000)}</div><div>${inp('fp-move','Bewegung Min./Woche',moveGoal())}</div></div>
+      <div class="lbl">Wasser pro Tipp</div><select id="fp-glass" aria-label="Wasser pro Tipp">${opts([[250,'Glas, 250 ml'],[330,'Flasche, 330 ml'],[500,'Flasche, 500 ml'],[750,'Flasche, 750 ml'],[1000,'Flasche, 1 Liter']],num(p.glass)||250)}</select>
       <div class="two"><div>${inp('fp-cola','Cola früher, ml/Tag',num(p.colaMl)||'','z. B. 1000')}</div><div><div class="lbl">Sorte</div><select id="fp-zero" aria-label="Cola-Sorte">${opts([['0','Mit Zucker'],['1','Zero oder Light']],p.colaZero===true?'1':'0')}</select></div></div>`+okBtn('Speichern');
     }
     else h=Train.body(k);
@@ -452,7 +445,7 @@ const Fit=(()=>{
       const w=nv('fp-w',30,350),p=anchor(formProf(),w);
       if(p.by&&p.by<=today()){toast('Das Zieldatum muss in der Zukunft liegen.',true);return}
       if(!p.man&&!calc(p,w)){toast('Bitte Geburtsjahr, Größe und Gewicht prüfen.',true);return}
-      const extra={water:Math.round(nv('fp-water',.5,8)*1000)||2000,move:Math.round(nv('fp-move',10,3000))||150,colaMl:Math.round(nv('fp-cola',1,10000)),colaZero:val('fp-zero')==='1'};
+      const extra={glass:num(val('fp-glass'),250),water:Math.round(nv('fp-water',.5,8)*1000)||2000,move:Math.round(nv('fp-move',10,3000))||150,colaMl:Math.round(nv('fp-cola',1,10000)),colaZero:val('fp-zero')==='1'};
       const old=curW();edit('profile',o=>Object.assign(o,p,extra));
       if(w&&w!==old)editDay(today(),o=>{o.w=r1(w)});
     }
@@ -472,7 +465,7 @@ const Fit=(()=>{
     h.setAttribute('x1',p[0]);h.setAttribute('x2',p[0]);h.setAttribute('visibility','visible');
     c.querySelector('.fcap').textContent=`${p[2]}: Trend ${p[3]} kg, gewogen ${p[4]} kg`;
   }
-  const core={num,r1,de,clamp,who,rec,day,edit,editDay,list,dates,F,bar,opts,inp,val,nv,okBtn,waterGoal,open,body,render:()=>render(),sheet:()=>sh,date:()=>date||today(),
+  const core={prof,num,r1,de,clamp,who,rec,day,edit,editDay,list,dates,F,bar,opts,inp,val,nv,okBtn,waterGoal,open,body,render:()=>render(),sheet:()=>sh,date:()=>date||today(),
     title:k=>{$('sh-title').textContent=TITLE[k]||Train.TITLE[k]},show:(s,d)=>{seg=s;if(d)date=d;go('fit')}};
   return{core,images,closed:()=>{const s=sh;sh={};Train.closed(s)},render:renderFit,click,submit,input,hover,sync,moreHTML,nutCard,kcalTxt,exportData,importData,calc};
 })();

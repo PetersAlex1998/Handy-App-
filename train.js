@@ -87,10 +87,6 @@ const Train=(()=>{
     else if(b.n>a.n&&STEPS.includes(b.n))toast(`${b.n} Tage „${h.n}“. Stark!`,true);
     else if(b.n>a.n&&b.j>a.j)toast('Neuer Joker verdient',true);
   }
-  function streakLine(k){
-    const s=statOf(k),y=addDays(today(),-1),miss=D()===today()&&s.mark[y]==='open';
-    return `<div class="fmeta sline"><span>${s.n?`Serie: <b>${plural(s.n,'Tag','Tage')}</b>`:'Starte heute deine Serie'}</span>${s.started?jok(s):''}</div>${miss?`<p class="hint" style="margin:8px 0 0">Gestern fehlt noch. ${F('date|-1','Jetzt nachtragen','link')}</p>`:''}`;
-  }
   function calendar(s,weekly){
     if(weekly){const now=monday(today());return `<div class="cal wks">${[...Array(12)].map((_,i)=>addDays(now,(i-11)*7)).map(m=>`<i class="${s.mark[m]||''}${m===now?' now':''}"></i>`).join('')}</div>`}
     const t=today(),from=addDays(monday(t),-28);
@@ -121,9 +117,22 @@ const Train=(()=>{
     if(isT&&!run)h+=missed().filter(p=>!pl.some(q=>q.id===p.id)&&!doneOf(d,p.id)).map(p=>card(p,'Diese Woche noch offen')).join('');
     return h;
   }
-  function habitsHTML(){
-    const d=D(),l=habits().filter(h=>h.h&&h.s(d)!=='off');if(!l.length)return'';
-    return `<div class="card fcard"><b>Gewohnheiten</b>${l.map(h=>{const on=h.s(d)==='g',s=stat(h);return F('hab|'+h.id,`<span class="cb">${on?ic('check',14,3):''}</span><span class="rn">${esc(h.n)}</span><span class="ra">${s.n?plural(s.n,'Tag','Tage'):''}</span>`,'crow hrow'+(on?' done':''),`aria-pressed="${on}"`)}).join('')}</div>`;
+  /* Ein Tipp je Kachel. Darunter klein die Ausnahme. */
+  const glass=()=>num(C.prof().glass)||250;
+  function quickHTML(){
+    const d=D(),o=day(d),t=today(),y=addDays(t,-1),g=glass(),w=num(o.water),wg=C.waterGoal();
+    const tile=(a,i,n,sub,on,x,ex,slip,pct)=>`<div class="qt ${on?'on':''} ${slip?'slip':''}">${F(a,`${pct!==undefined&&!on?`<i class="qf" style="height:${pct}%"></i>`:''}<span class="qi">${ic(on?'check':i,26,on?2.8:1.8)}</span><b>${esc(n)}</b><small>${sub}</small>`,'qb',pct===undefined?`aria-pressed="${!!on}"`:'')}${x?F(x,ex,'qx',slip!==undefined&&pct===undefined?`aria-pressed="${!!slip}"`:pct!==undefined&&!w?'disabled':''):''}</div>`;
+    const run=k=>{const s=statOf(k);return s.n?plural(s.n,'Tag','Tage'):'Antippen'};
+    const hs=habits().filter(h=>h.h&&h.s(d)!=='off');
+    let h=`<div class="qgrid">`+tile('water|'+g,'drop','Wasser',`${de(w/1000,2)} von ${de(wg/1000,2)} l`,w>=wg,'water|-'+g,`−${de(g)} ml`,undefined,clamp(w/wg*100,0,100))
+      +tile('cola|0','cola','Keine Cola',num(o.cola)>0?de(o.cola)+' ml':run('cola'),o.cola===0,'cola|+250',num(o.cola)>0?'+250 ml':'Doch Cola',num(o.cola)>0)
+      +tile('sweet|0','candy','Nichts Süßes',o.sweet>0?'Ausnahme':run('sweet'),o.sweet===0,'sweet|1','Genascht',o.sweet>0)
+      +hs.map(b=>tile('hab|'+b.id,'star',b.n,run(b.k),b.s(d)==='g')).join('')+`</div>`;
+    if(d===t){
+      const open=['cola','sweet'].filter(k=>statOf(k).mark[y]==='open');
+      if(open.length)h+=`<div class="yest"><span>Gestern offen: ${open.map(k=>k==='cola'?'Cola':'Süßes').join(' und ')}</span>${F('ygood','Hatte ich nicht','nbtn main')}${F('date|-1','Ändern','nbtn')}</div>`;
+    }
+    return h;
   }
 
   /* ---------- Seite Training ---------- */
@@ -166,13 +175,31 @@ const Train=(()=>{
   function onTick(){
     if(view!=='train'||!runC){clearInterval(tick);tick=null;return}
     const r=runC,now=Date.now(),el=$('rt-el');if(el)el.textContent=clock((now-r.t0)/1000);
-    if(r.rest){const l=(r.rest.end-now)/1000,c=$('rt-rest'),b=$('rt-rbar');if(l<=0){r.rest=null;saveRun();beep();const e=document.querySelector('.restb');if(e)e.remove();return}if(c)c.textContent=clock(l);if(b)b.style.width=clamp(l/r.rest.dur*100,0,100)+'%'}
-    if(r.hold){
-      const h=r.hold,c=$('rt-hold'),q=$('rt-hl');
-      if(now>=h.end){const e=h.end;complete(h.j,h.v);if(r.rest)r.rest.end=Math.max(now,e+r.rest.dur*1000);beep(660,.4);render();return}
-      const pre=now<h.at,l=((pre?h.at:h.end)-now)/1000;if(!pre&&!h.b){h.b=1;beep()}
-      if(c)c.textContent=pre?Math.ceil(l):clock(l);if(q)q.textContent=pre?'Mach dich bereit':'Halten';
+    if(r.rest){
+      const z=r.rest,l=(z.end-(z.pz||now))/1000,c=$('rt-rest'),b=$('rt-rbar');
+      if(l<=0){afterRest(-l,z.man);return}
+      const n=Math.ceil(l);if(!z.pz&&n<=3&&z.b!==n){z.b=n;beep(700,.1)}
+      if(c)c.textContent=clock(l);if(b)b.style.width=clamp(l/z.dur*100,0,100)+'%';
     }
+    if(r.hold){
+      const h=r.hold,c=$('rt-hold'),q=$('rt-hl'),d=$('rt-hd'),t=h.pz||now;
+      if(t>=h.end){const e=h.end;complete(h.j,h.v);if(r.rest)r.rest.end=Math.max(now,e+r.rest.dur*1000);beep(660,.4);render();return}
+      const pre=t<h.at,l=((pre?h.at:h.end)-t)/1000;if(!pre&&!h.b){h.b=1;beep()}
+      if(c)c.textContent=pre?Math.ceil(l):clock(l);if(q)q.textContent=h.pz?'Angehalten':pre?'Mach dich bereit':'Halten';
+      const dl=pre?'Sofort starten':'Schon fertig';if(d&&d.textContent!==dl)d.textContent=dl;
+    }
+  }
+  const PRE=5;
+  function hold(pre){                                            // Zeit-Satz starten, wahlweise mit Vorlauf
+    const r=runC,x=r.list[r.i],j=x.sets.findIndex(q=>!q.ok);if(j<0||exOf(x.ex).m!=='t')return false;
+    const at=Date.now()+pre*1000;r.rest=null;r.hold={j,v:x.sets[j].v,at,end:at+x.sets[j].v*1000};return true;
+  }
+  /* Pause vorbei: Der nächste Zeit-Satz startet von selbst. Neue Übung oder verspätete Rückkehr: erst mit Vorlauf.
+     Wer gerade tippt, selbst weitergeblättert hat oder länger weg war, startet wieder von Hand. */
+  function afterRest(late,man){
+    const r=runC,a=document.activeElement,typing=a&&a.dataset&&a.dataset.r!==undefined;r.rest=null;beep();
+    if(!typing&&!man&&late<=10&&hold(late>2||!r.list[r.i].sets.some(s=>s.ok)?PRE:0)){saveRun();render();return}
+    saveRun();if(typing){const e=document.querySelector('.restb');if(e)e.remove()}else render();
   }
   function renderRun(){
     const r=getRun();if(!r){view='fit';return Fit.render()}
@@ -181,8 +208,8 @@ const Train=(()=>{
     if(r.end){$('view').innerHTML=endHTML(r);return}
     const x=r.list[r.i],e=exOf(x.ex),cur=x.sets.findIndex(s=>!s.ok),pa=past(x.ex,1)[0],mn=inMin(e),kg=hasKg(e);
     let h=`<div class="rprog">${r.list.map((y,k)=>`<i class="${full(y)?'g':''}${k===r.i?' now':''}"></i>`).join('')}</div><div class="fmeta"><span>Übung ${r.i+1} von ${r.list.length}</span><span id="rt-el">${clock((Date.now()-r.t0)/1000)}</span></div>`;
-    if(r.rest)h+=`<div class="restb"><span><small>Pause</small><b id="rt-rest">${clock((r.rest.end-Date.now())/1000)}</b></span><div class="na">${F('rplus','+15 s','nbtn')}${F('rskip','Weiter','nbtn main')}</div><div class="bar5"><i id="rt-rbar" style="width:100%"></i></div></div>`;
-    if(r.hold)h+=`<div class="holdb"><small id="rt-hl">Mach dich bereit</small><b id="rt-hold"></b><div class="frow2">${F('rhoff','Abbrechen','btn')}${F('rhdone','Schon fertig','btn')}</div></div>`;
+    if(r.rest)h+=`<div class="restb"><span><small>${r.rest.pz?'Pause angehalten':'Pause'}</small><b id="rt-rest">${clock((r.rest.end-(r.rest.pz||Date.now()))/1000)}</b></span><div class="bar5"><i id="rt-rbar" style="width:100%"></i></div><div class="na">${F('rplus','+15 s','nbtn')}${F('rpause',r.rest.pz?'Weiter':'Anhalten','nbtn'+(r.rest.pz?' main':''))}${F('rskip','Überspringen','nbtn')}</div></div>`;
+    if(r.hold)h+=`<div class="holdb"><small id="rt-hl">Mach dich bereit</small><b id="rt-hold"></b><div class="na">${F('rhoff','Abbrechen','nbtn')}${F('rpause',r.hold.pz?'Weiter':'Anhalten','nbtn'+(r.hold.pz?' main':''))}${F('rhdone','Sofort starten','nbtn','id="rt-hd"')}</div></div>`;
     h+=`<div class="card rcard">${pic(e,true,'big')}<h2>${esc(e.n)}</h2><p class="rtar">${x.sets.length} × ${amt(e,x.v)}</p>`;
     if(e.t)h+=`<p class="rtip">${esc(e.t)}</p>`;
     if(pa){const ok=kg&&pa.s.length>=x.sets.length&&pa.s.every(q=>q[0]>=x.v);h+=`<p class="hint" style="margin:8px 0 0">Letztes Mal: ${setsTxt(e,pa.s)}.${ok?' Alles geschafft. Versuch heute etwas mehr, wenn es sich gut anfühlt.':''}</p>`}
@@ -274,6 +301,10 @@ const Train=(()=>{
       cola:()=>around('cola',()=>editDay(D(),o=>{if(v==='0'){if(o.cola===0)delete o.cola;else o.cola=0}else o.cola=clamp(num(o.cola)+250,0,10000)})),
       sweet:()=>around('sweet',()=>editDay(D(),o=>{if(o.sweet===+v)delete o.sweet;else o.sweet=+v})),
       water:()=>around('water',()=>editDay(D(),o=>{o.water=clamp(num(o.water)+(+v),0,10000)})),
+      ygood:()=>{
+        const y=addDays(today(),-1),k=['cola','sweet'].filter(x=>statOf(x).mark[y]==='open');if(!k.length)return;
+        editDay(y,o=>k.forEach(x=>o[x]=0));render();toastUndo('Für gestern eingetragen',()=>editDay(y,o=>k.forEach(x=>delete o[x])));
+      },
       hab:()=>around('h:'+v,()=>editDay(D(),o=>{o.h=o.h||{};if(o.h[v])delete o.h[v];else o.h[v]=1})),
       habit:()=>{const h=v?rec('habit:'+v):null;C.open('habit',{p:{id:v,n:h?h.n:'',days:h?daysAt(h,today()).slice():[0,1,2,3,4,5,6]}})},
       hname:()=>{s.p.n=v;$('fw-n').value=v},
@@ -305,12 +336,13 @@ const Train=(()=>{
     };
     const R={
       rset:()=>{const x=r.list[r.i].sets[+v];if(x.ok){x.ok=0;r.rest=null;saveRun()}else complete(+v);render()},
-      rmain:()=>{const x=r.list[r.i],j=x.sets.findIndex(q=>!q.ok);r.rest=null;if(exOf(x.ex).m==='t'){const at=Date.now()+5000;r.hold={j,v:x.sets[j].v,at,end:at+x.sets[j].v*1000};saveRun()}else complete(j);render()},
+      rmain:()=>{const j=r.list[r.i].sets.findIndex(q=>!q.ok);r.rest=null;if(hold(PRE))saveRun();else complete(j);render()},
       rhoff:()=>{r.hold=null;saveRun();render()},
-      rhdone:()=>{const h=r.hold;if(!h)return;const sec=Math.round((Date.now()-h.at)/1000);if(sec<1){r.hold=null;saveRun()}else complete(h.j,Math.min(sec,h.v));render()},
+      rhdone:()=>{const h=r.hold;if(!h)return;const t=h.pz||Date.now();if(t<h.at){h.at=Date.now();h.end=h.at+h.v*1000;h.pz=0;saveRun()}else complete(h.j,clamp(Math.round((t-h.at)/1000),1,h.v));render()},
       rplus:()=>{if(r.rest){r.rest.end+=15000;r.rest.dur+=15;saveRun();onTick()}},
-      rskip:()=>{r.rest=null;saveRun();render()},
-      rgo:()=>{const n=r.i+(+v);if(!r.list[n])return;r.i=n;r.hold=null;saveRun();window.scrollTo(0,0);render()},
+      rpause:()=>{const z=r.rest||r.hold;if(!z)return;if(z.pz){const d=Date.now()-z.pz;z.end+=d;if(z.at)z.at+=d;z.pz=0}else z.pz=Date.now();saveRun();render()},
+      rskip:()=>{r.rest=null;hold(PRE);saveRun();render()},
+      rgo:()=>{const n=r.i+(+v);if(!r.list[n])return;r.i=n;r.hold=null;if(r.rest)r.rest.man=1;saveRun();window.scrollTo(0,0);render()},
       radd:()=>{const l=r.list[r.i].sets,z=l[l.length-1];if(l.length<20)l.push({v:z.v,k:z.k,ok:0});saveRun();render()},
       rend:()=>{r.end=true;r.min=runMin();r.hold=r.rest=null;saveRun();window.scrollTo(0,0);render()},
       rback:()=>{r.end=false;const n=r.list.findIndex(y=>!full(y));if(n>=0)r.i=n;saveRun();render()},
@@ -341,5 +373,5 @@ const Train=(()=>{
     if(t.id!=='fx-file')return;const f=t.files&&t.files[0];t.value='';if(!f)return;const e=sh().e;
     try{const img=await coverFromFile(f,640,.72);if(sh().e!==e)return;readEx();e.img=img;C.body()}catch(x){toast('Das Bild konnte nicht geladen werden.',true)}
   }
-  return{click,input,change,submit,body,closed,TITLE,renderRun,todayHTML,habitsHTML,trainHTML,streaksHTML,streakLine,running:()=>view==='train',sim,stat:statOf,weekStat};
+  return{click,input,change,submit,body,closed,TITLE,renderRun,todayHTML,quickHTML,trainHTML,streaksHTML,running:()=>view==='train',sim,stat:statOf,weekStat};
 })();
