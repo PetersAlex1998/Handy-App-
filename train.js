@@ -64,11 +64,12 @@ const Train=(()=>{
     {k:'sweet',n:'Ohne Süßes und Snacks',s:d=>{const v=day(d).sweet;return v===0?'g':v>0?'b':'m'}},
     {k:'water',n:'Genug getrunken',s:d=>{const v=num(day(d).water);return v>=C.waterGoal()||mini(d,'water')?'g':v>0&&d<today()?'b':'m'}},
     {k:'food',n:'Essen eingetragen',s:d=>(day(d).eat||[]).length||mini(d,'food')?'g':'m'},
+    {k:'open',n:'App geöffnet',s:d=>rec('opn:'+d).at?'g':'m'},
     {k:'move',n:'Bewegt',s:d=>(day(d).move||[]).length||mini(d,'move')?'g':'m'}];
   const mini=(d,k)=>!!(day(d).mini||{})[k];
   const habits=()=>BASE.concat(own().map(o=>Object.assign(o,{s:d=>!daysAt(o.h,d).includes(dowIdx(d))?'off':(day(d).h||{})[o.id]||mini(d,o.k)?'g':'m'})));
   function stat(h){
-    const t=today(),y=addDays(t,-1);let d=dates().find(x=>{const s=h.s(x);return s==='g'||s==='b'});
+    const t=today(),y=addDays(t,-1);let d=(h.k==='open'?list('opn:').map(x=>x[0]).sort():dates()).find(x=>{const s=h.s(x);return s==='g'||s==='b'});
     const u=[];
     for(let i=0;d&&d<=t&&i<4000;d=addDays(d,1),i++){let s=h.s(d);if(s==='m'&&d>=y)s='open';u.push({k:d,s})}
     return Object.assign(sim(u,DAYC),{started:u.length>0});
@@ -150,6 +151,8 @@ const Train=(()=>{
     let h=`<div class="card jinfo"><b>${o.who?esc(o.who):'Jeden Tag ein kleines bisschen besser'}</b><p>${o.who?'Jeder gute Tag ist eine Stimme dafür. ':''}Zwei Schwerpunkte reichen. Erst wenn sie sitzen, kommt der nächste Schritt.</p></div>`;
     h+=`<div class="sec"><h2>Jetzt</h2>${fs.length?F('focus','Ändern','link'):''}</div>`;
     if(!fs.length)h+=`<div class="card"><p class="hint" style="margin:0">Noch kein Schwerpunkt gewählt.</p>${F('focus','Einrichten','btn main')}</div>`;
+    const op=statOf('open');
+    if(op.started)h+=`<div class="card rowsc"><div class="feat"><span class="fent"><span>Deine Grundlage<br><small>Jeden Tag kurz die App öffnen</small></span><b>${plural(op.n,'Tag','Tage')}</b></span></div></div>`;
     h+=fs.map(i=>{const b=hab(i.id),st=stat(b),l=ladder(i.id),n=lvl(i),w=thisWeek(i.id);
       return `<div class="card fcard scard"><div class="fh"><b>${esc(b.n)}</b>${jok(st)}</div>${cue(i)?`<p class="hint" style="margin:4px 0 0">${cue(i)}</p>`:''}<div class="lad" role="img" aria-label="Stufe ${n+1} von ${l.length}">${l.map((x,k)=>`<span class="${k<n?'g':k===n?'now':''}"><i></i><small>${x} Tage</small></span>`).join('')}</div><div class="fmeta"><span>Diese Woche: <b>${w} von ${l[n]}</b></span><span>Serie ${st.n}</span><span>Gute Tage insgesamt: <b>${total(i.id)}</b></span></div>${F('pcal|'+i.id,open(i.id)?'Kalender ausblenden':'Kalender ansehen','link')}${open(i.id)?calendar(st)+LEG:''}</div>`}).join('');
     const p=C.prof(),big=num(p.gw)&&p.goal!=='halten'?`${de(num(p.gw),1)} kg${p.by?' bis '+new Date(p.by+'T00:00').toLocaleDateString('de-DE',{month:'long',year:'numeric'}):''}`:'';
@@ -188,12 +191,12 @@ const Train=(()=>{
     const NM={cola:'Keine Cola',sweet:'Nichts Süßes',food:'Essen eintragen',move:'Bewegen',water:'Wasser'};
     const tile2=i=>{const h=hab(i.id),st=h.s(d0),on=st==='g',a=act[i.id]||['hab|'+h.id,'star'],x=a[2]||'mini|'+i.id,slip=(i.id==='cola'||i.id==='sweet')&&st==='b',w=isT?thisWeek(i.id):0;
       return `<div class="qt fo ${on?'on':''} ${slip?'slip':''}">${F(a[0],`<span class="qi">${ic(on?'check':a[1],28,on?2.8:1.8)}</span><b>${esc(NM[i.id]||h.n)}</b><small>${i.id==='water'?de(num(day(d0).water)/1000,2)+' von '+de(C.waterGoal()/1000,2)+' l':isT?(w>=target(i)?`Wochenziel geschafft (${w})`:`${w} von ${target(i)} diese Woche`):on?'geschafft':'offen'}</small>`,'qb',`aria-pressed="${on}"`)}${a[2]||!on||mini(d0,i.id)?F(x,a[2]?(slip&&i.id==='cola'?'+250 ml':a[3]):mini(d0,i.id)?'Mini zurücknehmen':'Mini-Version','qx',`aria-pressed="${slip||mini(d0,i.id)}"`):'<span class="qx"></span>'}</div>`};
-    let h=isT?focusCard():'';
+    let h='';
     if(fs.length)h+=`<div class="qgrid two2">${fs.map(tile2).join('')}</div>${isT?fs.filter(i=>cue(i)&&hab(i.id).s(d0)!=='g').slice(0,1).map(i=>`<p class="wnote">${cue(i)}</p>`).join('')+revNote():''}`;
     return h+restHTML();
   }
   function restHTML(){
-    const d=D(),o=day(d),t=today(),y=addDays(t,-1),g=glass(),w=num(o.water),wg=C.waterGoal();
+    const d=D(),o=day(d),g=glass(),w=num(o.water),wg=C.waterGoal();
     const tile=(a,i,n,sub,on,x,ex,slip,pct)=>`<div class="qt ${on?'on':''} ${slip?'slip':''}">${F(a,`${pct!==undefined&&!on?`<i class="qf" style="height:${pct}%"></i>`:''}<span class="qi">${ic(on?'check':i,26,on?2.8:1.8)}</span><b>${esc(n)}</b><small>${sub}</small>`,'qb',pct===undefined?`aria-pressed="${!!on}"`:'')}${x?F(x,ex,'qx',slip!==undefined&&pct===undefined?`aria-pressed="${!!slip}"`:pct!==undefined&&!w?'disabled':''):''}</div>`;
     const run=k=>{const s=statOf(k);return s.n?plural(s.n,'Tag','Tage'):'Antippen'};
     const hs=habits().filter(h=>h.h&&h.s(d)!=='off'&&!isFocus(h.k)),no=(k,x)=>isFocus(k)?'':x;
@@ -201,10 +204,6 @@ const Train=(()=>{
       +no('cola',tile('cola|0','cola','Keine Cola',num(o.cola)>0?de(o.cola)+' ml':run('cola'),o.cola===0,'cola|+250',num(o.cola)>0?'+250 ml':'Doch Cola',num(o.cola)>0))
       +no('sweet',tile('sweet|0','candy','Nichts Süßes',o.sweet>0?'Ausnahme':run('sweet'),o.sweet===0,'sweet|1','Genascht',o.sweet>0))
       +hs.map(b=>tile('hab|'+b.id,'star',b.n,run(b.k),b.s(d)==='g')).join('')+`</div>`;
-    if(d===t){
-      const open=['cola','sweet'].filter(k=>statOf(k).mark[y]==='open');
-      if(open.length)h+=`<div class="yest"><span>Gestern offen: ${open.map(k=>k==='cola'?'Cola':'Süßes').join(' und ')}</span>${F('ygood','Hatte ich nicht','nbtn main')}${F('date|-1','Ändern','nbtn')}</div>`;
-    }
     return h;
   }
 
@@ -333,7 +332,7 @@ const Train=(()=>{
     }
     if(k==='habit')return `<div class="lbl" style="margin-top:4px">Was möchtest du dir angewöhnen?</div><input id="fw-n" type="text" maxlength="60" value="${esc(s.p.n)}" placeholder="z. B. 10 Minuten lesen" aria-label="Gewohnheit" autocomplete="off">${s.p.id?'':`<div class="mpick">${['Meditieren','Früh ins Bett','Gemüse gegessen','Kein Handy im Bett','Treppe statt Aufzug'].map(n=>F('hname|'+n,n,'chip')).join('')}</div>`}<div class="lbl">An welchen Tagen?</div>${dayPick(s.p.days)}<div class="acts">${s.p.id?F('hdel','Löschen','del'):''}<button type="submit" class="ok">Speichern</button></div>`;
     if(k==='focus'){
-      const all=habits();
+      const all=habits().filter(h=>h.k!=='open');
       return `<p class="hint" style="margin:0">Je kleiner der Anfang, desto eher bleibst du dran. Eine genaue Situation als Auslöser hilft mehr als ein guter Vorsatz.</p>${s.p.items.map((i,j)=>`<div class="fslot"><div class="lbl">${j?'Zweiter Schwerpunkt':'Erster Schwerpunkt'}</div><select data-fo="${j}|id" aria-label="Schwerpunkt ${j+1}">${opts((j?[['','Nur einer reicht']]:[]).concat(all.map(h=>[h.k,h.n]).map(([a,b])=>[esc(a),esc(b)])),i.id)}</select>${i.id?[['when','Wenn …'],['then','… dann'],['mini','Mini-Version für schlechte Tage']].map(([f,l])=>`<div class="lbl">${l}</div><input type="text" maxlength="120" data-fo="${j}|${f}" value="${esc(i[f]||'')}" aria-label="${l}" autocomplete="off">`).join('')+`<p class="hint" style="margin:8px 0 0">Los geht es mit ${i.from?target(i):ladder(i.id)[startLvl(i.id)]} guten Tagen pro Woche.</p>`:''}</div>`).join('')}<div class="lbl">Wer willst du sein? (optional)</div><input type="text" maxlength="100" id="fo-who" value="${esc(s.p.who)}" placeholder="Ich bin jemand, der auf sich achtet" aria-label="Wer willst du sein?" autocomplete="off">${okBtn('Speichern')}`;
     }
     if(k==='review'){
@@ -473,5 +472,5 @@ const Train=(()=>{
     if(t.id!=='fx-file')return;const f=t.files&&t.files[0];t.value='';if(!f)return;const e=sh().e;
     try{const img=await coverFromFile(f,640,.72);if(sh().e!==e)return;readEx();e.img=img;C.body()}catch(x){toast('Das Bild konnte nicht geladen werden.',true)}
   }
-  return{click,input,change,submit,body,closed,TITLE,renderRun,todayHTML,quickHTML,trainHTML,pathHTML,running:()=>view==='train',sim,stat:statOf,weekStat};
+  return{click,input,change,submit,body,closed,TITLE,renderRun,todayHTML,quickHTML,trainHTML,pathHTML,running:()=>view==='train',focusCard,habits,isFocus,planned,doneOf,getRun,est,around,sim,stat:statOf,weekStat};
 })();
