@@ -115,9 +115,10 @@ const Learn=(()=>{
       if(q.id){o.q=o.q||{};const b=ok?Math.min(GAP.length-1,(old[q.id]?old[q.id][0]:0)+1):0;o.q[q.id]=[b,addDays(today(),GAP[b])]}
       else{o.s=ok?Math.max(0,num(o.s))+1:Math.min(0,num(o.s))-1;if(o.s>=3){o.l=Math.min(2,num(o.l)+1);o.s=0}else if(o.s<=-2){o.l=Math.max(0,num(o.l)-1);o.s=0}}
     });
-    if(R.res.length===R.l.length)edit('learn',o=>{const t=today(),r=Object.assign({},o.r);r[t]=num(r[t])+1;Object.keys(r).forEach(d=>{if(d<addDays(t,-60))delete r[d]});o.r=r});
+    if(R.res.length===R.l.length)count();
     C.body();const n=$('lq-next');if(n)n.scrollIntoView({block:'nearest'});
   }
+  const count=()=>edit('learn',o=>{const t=today(),r=Object.assign({},o.r);r[t]=num(r[t])+1;Object.keys(r).forEach(d=>{if(d<addDays(t,-60))delete r[d]});o.r=r});   // zählt Runden aller Spiele
   const top=()=>{const p=document.querySelector('#sheet .panel');if(p)p.scrollTop=0};
 
   /* ---------- Anzeige ---------- */
@@ -131,7 +132,8 @@ const Learn=(()=>{
     const h1=rounds(1),w=rounds(14),due=dueN(active());
     setTop('Gamecenter',h1?`Heute ${roundsTxt(h1)} gespielt`:'Heute noch nicht gespielt',{back:from==='fit'?'Heute':'Mehr'});
     $('view').innerHTML=`<div class="ask"><div class="ah"><span class="ni">${ic('game',22,1.8)}</span><h2>Wissensrunde</h2></div><p>Sieben Fragen quer durch deine Themen, etwa zwei Minuten.${due?` ${due===1?'Eine Frage kommt':due+' Fragen kommen'} zur Wiederholung dran.`:''}</p><div class="ab">${F('lqgo|','Runde starten','abtn main')}${F('lqtop','Themen wählen','abtn')}</div></div>
-      <div class="sec"><h2>Nur ein Thema</h2></div><div class="lqg">${TOP.map(([k,n])=>{const o=rec('learn:'+k);return F('lqgo|'+k,`<b>${n}</b><small>${num(o.n)>=5?Math.round(num(o.a)/num(o.n)*100)+' % richtig':k==='ma'?'Immer neue Aufgaben':de(POOL[k].length)+' Fragen'}</small>`,'lqc')}).join('')}</div>
+      <div class="sec"><h2>Weitere Spiele</h2></div><div class="lqg">${Games.tiles()}</div>
+      <details class="lqd"><summary>Wissensrunde zu nur einem Thema</summary><div class="lqg">${TOP.map(([k,n])=>{const o=rec('learn:'+k);return F('lqgo|'+k,`<b>${n}</b><small>${num(o.n)>=5?Math.round(num(o.a)/num(o.n)*100)+' % richtig':k==='ma'?'Immer neue Aufgaben':de(POOL[k].length)+' Fragen'}</small>`,'lqc')}).join('')}</div></details>
       <p class="hint" style="margin:18px 2px 0;text-align:center">${w?`In den letzten 14 Tagen: ${roundsTxt(w)}. `:''}Deine Ergebnisse siehst nur du.</p>`;
   }
   const moreRow=()=>{const n=rounds(1);return F('lqpage|more',`<em>${ic('game',22,1.8)}</em><span>Gamecenter<small>${n?`Heute ${roundsTxt(n)} gespielt`:'Kurze Spiele für zwischendurch'}</small></span><i>${ic('chevR',18,2)}</i>`,'lqrow big')};
@@ -150,7 +152,7 @@ const Learn=(()=>{
       <div class="lqa">${q.o.map((x,i)=>{const r=x===q.a,c=!done?'':r?' r':i===s?' f':' x';return F('lqa|'+i,`<span>${esc(x)}</span>${done&&(r||i===s)?ic(r?'check':'x',20,2.4):''}`,'lqo'+c,done?`aria-disabled="true"${r?' aria-label="Richtig: '+esc(x)+'"':i===s?' aria-label="Falsch: '+esc(x)+'"':''}`:'')}).join('')}</div>
       ${done?`<div class="lqx" role="status"><b>${ok?'Richtig':'Leider falsch'}</b><p>${esc(q.e)}</p></div><div id="lq-next">${F('lqn',R.i+1<R.l.length?'Weiter':'Ergebnis zeigen','btn main')}</div>${q.id?F('lqh','Diese Frage nicht mehr zeigen','link lqh'):''}`:''}`;
   }
-  const row=()=>{const n=rounds(1);return F('lqpage|fit',`<span>${n?'Heute schon gespielt':'Heute schon gespielt?'}<small>${n?roundsTxt(n).replace('eine','Eine')+', zum Gamecenter':'Zwei Minuten im Gamecenter'}</small></span><i>${ic(n?'check':'chevR',18,2)}</i>`,'lqrow')};
+  const row=()=>{const n=rounds(1);return F('lqpage|fit',`<span>${n?'Heute schon gespielt':'Heute schon gespielt?'}<small>${n?roundsTxt(n).replace('eine','Eine')+', zum Gamecenter':Games.dayOpen()?'Das Wort des Tages wartet':'Zwei Minuten im Gamecenter'}</small></span><i>${ic(n?'check':'chevR',18,2)}</i>`,'lqrow')};
   function click(a,v){
     const next=()=>{R.i++;R.sel=null;C.body();top()};
     const A={
@@ -165,5 +167,5 @@ const Learn=(()=>{
     };
     if(!A[a])return false;A[a]();return true;
   }
-  return{click,body,row,page,moreRow,from:()=>from,closed:()=>{R=null;if(view==='games')render()},_:{POOL,MA,CO,TOP,years,choose}};
+  return{click,body,row,count,page,moreRow,from:()=>from,closed:()=>{R=null;if(view==='games')render()},_:{POOL,MA,CO,TOP,years,choose}};
 })();
