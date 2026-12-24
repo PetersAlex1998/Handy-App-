@@ -338,7 +338,7 @@ function renderMore(){
   if(backupText)h+=`<textarea id="btext" readonly aria-label="Sicherung als Text">${esc(backupText)}</textarea>`;
   h+=`</div>`;
   if(hasLegacy())h+=`<div class="sec"><h2>Ausgeblendet</h2></div><div class="card"><p class="hint" style="margin:0">Aufgaben, Gewohnheiten, Notizen, Projekte und Rückblicke sind ausgeblendet. Deine früheren Einträge bleiben erhalten und stecken in jeder Sicherung.</p></div>`;
-  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 46</p>`;
+  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 47</p>`;
   $('view').innerHTML=h;
 }
 
@@ -361,11 +361,6 @@ function mealsToShop(){
   l.forEach(m=>{const r=recOf(m.rid),res=addRecipeIngs(r,m.portions||r.portions);n+=res.n;mm+=res.m;m.listed=true});
   saveS();saveM();render();
   toast(`${l.length} ${l.length===1?'Gericht':'Gerichte'} auf der Liste: ${n} neue Zutaten, ${mm} zusammengefasst`);
-}
-function mealChip(m){
-  const r=m.rid?recOf(m.rid):null;
-  const chip=`<button class="mchip" data-medit="${m.id}"><span>${esc(m.title)}</span><small>${r&&m.portions?m.portions+' Port.':''}${m.listed?' '+ic('cart',13,2):''}</small></button>`;
-  return r?`<div class="mc">${chip}<button class="mcook" data-cook="${r.id}|${m.portions||r.portions}" aria-label="Kochen: ${esc(m.title)}">${ic('plate',18,2)}<span>Kochen</span></button></div>`:chip;
 }
 let recCol='own';
 const bookOf=r=>r&&r.bid?books.find(b=>b.id===r.bid):null;
@@ -460,7 +455,7 @@ function renderCollection(){
 function dishTile(m){
   const r=m.rid?recOf(m.rid):null,img=r&&r.img;
   const sub=[r&&m.portions?m.portions+' '+(m.portions===1?'Person':'Personen'):'',r&&rateOk(r)?'★ '+rateTxt(r.rating):'',r&&srcLine(r)?srcLine(r):''].filter(Boolean).join(' · ');
-  return `<div class="dish ${img?'':'noimg'}">${img?`<img src="${r.img}" alt="">`:`<span class="dbg">${ic('plate',64,1.2)}</span>`}<button class="dmain" data-medit="${m.id}" aria-label="${esc(m.title)} ändern"></button><div class="dcap"><b>${esc(m.title)}</b>${sub?`<small>${sub}</small>`:''}</div>${m.listed?`<span class="dlist" title="Zutaten stehen auf der Einkaufsliste">${ic('cart',14,2.2)}</span>`:''}${r?`<button class="dnut" data-f="nut|${r.id}" aria-label="Nährwerte: ${esc(m.title)}">${Fit.kcalTxt(r)||'Nährwerte'}</button><button class="dcook" data-cook="${r.id}|${m.portions||r.portions}" aria-label="Kochen: ${esc(m.title)}">${ic('plate',18,2)}<span>Kochen</span></button>`:''}</div>`;
+  return `<div class="dish ${img?'':'noimg'}">${img?`<img src="${r.img}" alt="">`:`<span class="dbg">${ic('plate',64,1.2)}</span>`}<button class="dmain" data-medit="${m.id}" aria-label="${esc(m.title)} ändern"></button><div class="dcap"><span class="dslot">${({F:'Frühstück',M:'Mittagessen',A:'Abendessen'})[m.slot]||''}</span><b>${esc(m.title)}</b>${sub?`<small>${sub}</small>`:''}</div>${m.listed?`<span class="dlist" title="Zutaten stehen auf der Einkaufsliste">${ic('cart',14,2.2)}</span>`:''}${r?`<button class="dnut" data-f="nut|${r.id}" aria-label="Nährwerte: ${esc(m.title)}">${Fit.kcalTxt(r)||'Nährwerte'}</button><button class="dcook" data-cook="${r.id}|${m.portions||r.portions}" aria-label="Kochen: ${esc(m.title)}">${ic('plate',18,2)}<span>Kochen</span></button>`:''}</div>`;
 }
 function renderMeals(){
   const t=today(),mon=mealFrom(),days=[...Array(7)].map((_,i)=>addDays(mon,i));
@@ -491,10 +486,9 @@ function renderMeals(){
   h+=days.map(d=>{
     const dt=new Date(d+'T00:00'),wd=dt.toLocaleDateString('de-DE',{weekday:'long'}),isT=d===t,isTm=d===addDays(t,1);
     const l=slot=>wm.filter(m=>m.date===d&&m.slot===slot).sort((a,b)=>a.id-b.id);
-    const A=l('A'),extra=l('F').concat(l('M'));
-    let b=A.length?A.map(dishTile).join(''):`<button class="dempty" data-madd="${d}|A">${ic('plus',22,2)}<span>Abendessen planen</span></button>`;
-    if(extra.length)b+=`<div class="dextra">${extra.map(m=>`<div class="drow"><span class="ml">${SLOTL[m.slot]}</span>${mealChip(m)}</div>`).join('')}</div>`;
-    b+=`<div class="dlinks">${A.length?`<button data-madd="${d}|A">+ weiteres Abendessen</button>`:''}<button data-madd="${d}|M">+ Mittag</button><button data-madd="${d}|F">+ Frühstück</button></div>`;
+    const A=l('A');
+    let b=l('F').concat(l('M'),A).map(dishTile).join('')+(A.length?'':`<button class="dempty" data-madd="${d}|A">${ic('plus',22,2)}<span>Abendessen planen</span></button>`);
+    b+=`<div class="dlinks">${A.length?`<button data-madd="${d}|A">+ weiteres Abendessen</button>`:''}<button data-madd="${d}|F">+ Frühstück</button><button data-madd="${d}|M">+ Mittag</button></div>`;
     return `<section class="dcard ${isT?'today':''}"><div class="dhead"><b>${isT?'Heute':isTm?'Morgen':wd}</b><span>${isT||isTm?wd+', ':''}${dt.toLocaleDateString('de-DE',{day:'numeric',month:'short'})}</span></div>${b}</section>`;
   }).join('');
   h+=syncCard().concat(backupCard()).filter(c=>!nHidden(c.id)).map(nudgeHTML).join('');
