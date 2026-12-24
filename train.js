@@ -173,12 +173,13 @@ const Train=(()=>{
   const BLOCK=['Vergessen','Stress','Unterwegs','Eingeladen','Müde','Keine Lust','Nichts'];
   const NEXT={Vergessen:'Ich stelle mir eine tägliche Erinnerung am Handy',Stress:'An vollen Tagen reicht die Mini-Version',Unterwegs:'Ich nehme mir Wasser und einen Snack mit',Eingeladen:'Ich plane die Ausnahme vorher ein','Müde':'Ich erledige es früher am Tag','Keine Lust':'Ich fange nur 2 Minuten an',Nichts:'Ich mache genau so weiter'};
   /* ---------- Karten im Tag ---------- */
-  function todayHTML(){
+  function todayHTML(only){                // 'run' = nur der Hinweis auf ein laufendes Training, 'cards' = nur die Karten
     const d=D(),t=today(),isT=d===t,run=getRun();let h='';
     if(run)h+=`<div class="nudge next"><div class="nh"><span class="ni">${ic('dumb',18,2)}</span><b>${esc(run.n)} läuft noch</b></div><div class="na">${F('resume','Weiter trainieren','nbtn main')}</div></div>`;
     const card=(p,l)=>{
       const m=doneOf(d,p.id),e=exOf(((p.list||[])[0]||{}).ex);
       return `<div class="card fcard tcard ${m?'ok':''}"><div class="thead">${pic(e,false,'mini')}<span><small>${l}</small><b>${esc(p.n)}</b><small>${m?de(m.min)+' Min. geschafft':`${plural((p.list||[]).length,'Übung','Übungen')} · ca. ${est(p.list)} Min.`}</small></span>${m?`<i class="tick">${ic('check',18,3)}</i>`:''}</div>${m?'':`<div class="frow2">${F('tdone|'+p.id,ic('check',16,2.6)+' Erledigt','btn')}${isT&&!run&&(p.list||[]).length?F('start|'+p.id,ic('play',16,2)+' Training starten','btn main'):''}</div>`}</div>`};
+    if(only==='run')return h;if(only)h='';
     const pl=planned(d);h+=pl.map(p=>card(p,isT?'Heute dran':'Geplant')).join('');
     if(isT&&!run)h+=missed().filter(p=>!pl.some(q=>q.id===p.id)&&!doneOf(d,p.id)).map(p=>card(p,'Diese Woche noch offen')).join('');
     return h;
@@ -193,7 +194,7 @@ const Train=(()=>{
       return `<div class="qt fo ${on?'on':''} ${slip?'slip':''}">${F(a[0],`<span class="qi">${ic(on?'check':a[1],28,on?2.8:1.8)}</span><b>${esc(NM[i.id]||h.n)}</b><small>${i.id==='water'?de(num(day(d0).water)/1000,2)+' von '+de(C.waterGoal()/1000,2)+' l':isT?(w>=target(i)?`Wochenziel geschafft (${w})`:`${w} von ${target(i)} diese Woche`):on?'geschafft':'offen'}</small>`,'qb',`aria-pressed="${on}"`)}${a[2]||!on||mini(d0,i.id)?F(x,a[2]?(slip&&i.id==='cola'?'+250 ml':a[3]):mini(d0,i.id)?'Mini zurücknehmen':'Mini-Version','qx',`aria-pressed="${slip||mini(d0,i.id)}"`):'<span class="qx"></span>'}</div>`};
     let h='';
     if(fs.length)h+=`<div class="qgrid two2">${fs.map(tile2).join('')}</div>${isT?fs.filter(i=>cue(i)&&hab(i.id).s(d0)!=='g').slice(0,1).map(i=>`<p class="wnote">${cue(i)}</p>`).join('')+revNote():''}`;
-    return h+restHTML();
+    return h;
   }
   function restHTML(){
     const d=D(),o=day(d),g=glass(),w=num(o.water),wg=C.waterGoal();
@@ -228,10 +229,10 @@ const Train=(()=>{
   function saveRun(){if(runC)put(runK,runC);else try{localStorage.removeItem(runK)}catch(e){}}
   function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
   function beep(f=880,t=.18){try{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.25,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+t);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+t)}catch(e){}try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
-  function start(id){
+  function start(id,small){                // small: Mini-Version, höchstens zwei Übungen mit je einem Satz
     const p=plans().find(x=>x.id===id);if(!p||!(p.list||[]).length||getRun())return;
     audio();
-    runC={p:id,n:p.n,t0:Date.now(),d:today(),i:0,rest:null,hold:null,end:false,list:p.list.map(i=>{const l=(past(i.ex,1)[0]||{s:[]}).s;return{ex:i.ex,v:num(i.v),r:num(i.r),sets:[...Array(clamp(num(i.s,1),1,20))].map((_,j)=>({v:num(i.v),k:num((l[j]||l[l.length-1]||[])[1])||num(i.kg),ok:0}))}})};
+    runC={p:id,n:p.n,t0:Date.now(),d:today(),i:0,rest:null,hold:null,end:false,list:(small?p.list.slice(0,2):p.list).map(i=>{const l=(past(i.ex,1)[0]||{s:[]}).s;return{ex:i.ex,v:num(i.v),r:num(i.r),sets:[...Array(small?1:clamp(num(i.s,1),1,20))].map((_,j)=>({v:num(i.v),k:num((l[j]||l[l.length-1]||[])[1])||num(i.kg),ok:0}))}})};
     saveRun();go('train');
   }
   const full=x=>x.sets.every(s=>s.ok);
@@ -407,7 +408,7 @@ const Train=(()=>{
       hname:()=>{s.p.n=v;$('fw-n').value=v},
       hdel:()=>{const id=s.p.id;closeSheet();drop('habit:'+id,'Gewohnheit gelöscht');render()},
       tdone:()=>{const p=plans().concat(planned(D())).find(x=>x.id===v);if(!p)return;const d=D(),id=uid();editDay(d,o=>{o.move=(o.move||[]).concat({id,t:p.n,min:est(p.list),p:p.id})});render();toastUndo(doneMsg(),()=>editDay(d,o=>{o.move=(o.move||[]).filter(m=>m.id!==id)}))},
-      start:()=>start(v),resume:()=>{audio();go('train')},
+      start:()=>start(v),startm:()=>start(v,true),resume:()=>{audio();go('train')},
       plan:()=>{dirty=false;C.open('plan',{p:planDraft(v?plans().find(p=>p.id===v):null),open:-1})},
       tpl:()=>{const x=WX_TPL[+v];dirty=true;C.open('plan',{p:{id:'',n:x[0],days:[],list:x[2].map(newItem)},open:-1})},
       dtog:()=>{const l=s.p.days,i=+v,j=l.indexOf(i);if(j<0)l.push(i);else l.splice(j,1);dirty=true;C.body()},
@@ -472,5 +473,5 @@ const Train=(()=>{
     if(t.id!=='fx-file')return;const f=t.files&&t.files[0];t.value='';if(!f)return;const e=sh().e;
     try{const img=await coverFromFile(f,640,.72);if(sh().e!==e)return;readEx();e.img=img;C.body()}catch(x){toast('Das Bild konnte nicht geladen werden.',true)}
   }
-  return{click,input,change,submit,body,closed,TITLE,renderRun,todayHTML,quickHTML,trainHTML,pathHTML,running:()=>view==='train',focusCard,habits,isFocus,planned,doneOf,getRun,est,around,sim,stat:statOf,weekStat};
+  return{click,input,change,submit,body,closed,TITLE,renderRun,todayHTML,quickHTML,trainHTML,pathHTML,running:()=>view==='train',focusCard,restHTML,focus,habits,isFocus,planned,doneOf,getRun,est,around,sim,stat:statOf,weekStat};
 })();
