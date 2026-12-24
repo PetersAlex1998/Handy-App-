@@ -99,7 +99,9 @@ const usedMB=()=>usedChars()*2/1048576;
 const day=(v,def)=>Number.isInteger(v)&&v>=0&&v<=6?v:def;
 const persN=v=>{v=parseInt(v,10);return Number.isFinite(v)?Math.max(1,Math.min(20,v)):2};
 const cleanCats=o=>{const r={};if(o&&typeof o==='object')Object.keys(o).slice(0,400).forEach(k=>{if(k.length<80&&/^[A-Z]$/.test(String(o[k])))r[k]=o[k]});return r};
-const cleanSettings=o=>({planDay:day(o&&o.planDay,6),shopDay:day(o&&o.shopDay,0),persons:persN(o&&o.persons),sortB:['az','rating','count'].includes(o&&o.sortB)?o.sortB:'az',sortR:['az','rating','new'].includes(o&&o.sortR)?o.sortR:'az',cats:cleanCats(o&&o.cats)});
+// Von Hand ergänzte Nährwerte pro Zutat: [kcal, Eiweiß, Kohlenhydrate, Fett je 100 g, Gramm je Stück]
+const cleanNut=o=>{const r={};if(o&&typeof o==='object')Object.keys(o).slice(0,400).forEach(k=>{const v=o[k];if(k.length<100&&Array.isArray(v)&&v.length===5&&v.every(x=>typeof x==='number'&&isFinite(x)&&x>=0))r[k]=v});return r};
+const cleanSettings=o=>({planDay:day(o&&o.planDay,6),shopDay:day(o&&o.shopDay,0),persons:persN(o&&o.persons),sortB:['az','rating','count'].includes(o&&o.sortB)?o.sortB:'az',sortR:['az','rating','new'].includes(o&&o.sortR)?o.sortR:'az',cats:cleanCats(o&&o.cats),nut:cleanNut(o&&o.nut)});
 let shop=load(K.s,[]),recipes=load(K.x,[]),meals=load(K.m,[]),books=load(K.bk,[]);
 // Ältere Rezepte mit Buchname bekommen ein Kochbuch-Modul
 recipes.forEach(r=>{if(r.book&&!r.bid){let b=books.find(x=>x.name===r.book);if(!b){b={id:Date.now()+books.length,name:r.book,cover:''};books.push(b)}r.bid=b.id}delete r.book});
@@ -122,15 +124,18 @@ const dowIdx=d=>(new Date(d+'T00:00').getDay()+6)%7;   // 0 = Montag
 const WDSHORT=['Mo','Di','Mi','Do','Fr','Sa','So'];
 
 /* ---------- Rückgängig ---------- */
-let undoSnap=null,toastTimer=null;
+let undoSnap=null,undoFn=null,toastTimer=null;
 const snap=()=>JSON.stringify({shop,recipes,meals,settings,books});
 function toast(msg,info){
-  undoSnap=info?null:(snap.last||null);$('tundo').hidden=!!info;
+  undoFn=null;undoSnap=info?null:(snap.last||null);$('tundo').hidden=!!info;
   $('tmsg').textContent=msg;$('toast').hidden=false;
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$('toast').hidden=true},6000);
 }
+// Rückgängig für persönliche Einträge: läuft über eine eigene Funktion statt über den gemeinsamen Schnappschuss
+function toastUndo(msg,fn){toast(msg,true);undoFn=fn;$('tundo').hidden=false}
 function destructive(msg,fn){snap.last=snap();fn();render();toast(msg)}
 $('tundo').addEventListener('click',()=>{
+  if(undoFn){const f=undoFn;undoFn=null;$('toast').hidden=true;f();render();return}
   if(!undoSnap)return;
   const o=JSON.parse(undoSnap);shop=o.shop||[];recipes=o.recipes||[];meals=o.meals||[];books=o.books||[];settings=cleanSettings(o.settings);saveAll();
   undoSnap=null;$('toast').hidden=true;render();
@@ -141,7 +146,7 @@ let pendingImport=null,backupMsg='',backupText='';
 function legacyData(){const o={};Object.entries(LEGACY).forEach(([k,key])=>{const v=load(key,null);if(v!==null)o[k]=v});return o}
 const hasLegacy=()=>Object.keys(legacyData()).length>0;
 function backupDue(){const n=shop.length+recipes.length+meals.length,l=lastBackup();return n>=5&&(!l||Date.now()-l>14*864e5)}
-function backupJSON(){return JSON.stringify({app:'alltag',version:3,exported:new Date().toISOString(),data:{shop,recipes,meals,books,settings,legacy:legacyData()}},null,1)}
+function backupJSON(){return JSON.stringify({app:'alltag',version:3,exported:new Date().toISOString(),data:{shop,recipes,meals,books,settings,legacy:legacyData(),fit:Fit.exportData()}},null,1)}
 function downloadBackup(){
   if(!imagesReady){toast('Die Bilder werden noch geladen. Versuche es gleich noch einmal.',true);return}
   const json=backupJSON();
@@ -167,7 +172,7 @@ function readBackup(text){
     if(!d||!Array.isArray(d.shop))throw 0;
     const legacy=Object.assign({},d.legacy&&typeof d.legacy==='object'?d.legacy:{});
     Object.keys(LEGACY).forEach(k=>{if(Array.isArray(d[k])&&!(k in legacy))legacy[k]=d[k]});   // ältere Sicherungen
-    pendingImport={d:{shop:d.shop,recipes:Array.isArray(d.recipes)?d.recipes:[],meals:Array.isArray(d.meals)?d.meals:[],books:Array.isArray(d.books)?d.books:[],settings:d.settings&&typeof d.settings==='object'?d.settings:null,legacy},exported:o.exported||''};backupMsg='';
+    pendingImport={d:{shop:d.shop,recipes:Array.isArray(d.recipes)?d.recipes:[],meals:Array.isArray(d.meals)?d.meals:[],books:Array.isArray(d.books)?d.books:[],settings:d.settings&&typeof d.settings==='object'?d.settings:null,legacy,fit:d.fit&&typeof d.fit==='object'?d.fit:null},exported:o.exported||''};backupMsg='';
   }catch(e){pendingImport=null;backupMsg='Diese Datei ist keine gültige Sicherung.'}
   render();
 }
@@ -184,7 +189,7 @@ function applyImport(){
   const d=pendingImport.d;pendingImport=null;snap.last=snap();
   shop=d.shop;recipes=d.recipes;meals=d.meals;books=d.books;recipes.forEach(r=>{if(r.book&&!r.bid){let b=books.find(x=>x.name===r.book);if(!b){b={id:Date.now()+books.length,name:r.book,cover:''};books.push(b)}r.bid=b.id}delete r.book});if(d.settings)settings=cleanSettings(d.settings);
   Object.entries(d.legacy).forEach(([k,v])=>{if(LEGACY[k])put(LEGACY[k],v)});
-  saveAll();backupMsg='Sicherung eingespielt.';render();toast('Daten ersetzt');
+  const fn=Fit.importData(d.fit);saveAll();backupMsg='Sicherung eingespielt.'+(fn===-1?' Die Fitnessdaten darin gehören zu einem anderen Konto und wurden ausgelassen.':fn>0?' Fehlende Fitnessdaten wurden ergänzt.':'');render();toast('Daten ersetzt');
 }
 
 /* ---------- Rezepte aus Datei hinzufügen (ergänzt, ersetzt nichts) ---------- */
@@ -229,8 +234,8 @@ function applyRecipeImport(){
 
 /* ---------- Navigation und Darstellung ---------- */
 let view='meals';
-const TABS=[['meals','Essen','plate'],['recipes','Rezepte','book'],['shop','Einkauf','cart'],['more','Mehr','more']];
-const GROUPS={meals:'meals',recipes:'recipes',rcol:'recipes',recipe:'recipes',shop:'shop'};
+const TABS=[['meals','Essen','plate'],['recipes','Rezepte','book'],['shop','Einkauf','cart'],['fit','Fit','flame'],['more','Mehr','more']];
+const GROUPS={meals:'meals',recipes:'recipes',rcol:'recipes',recipe:'recipes',shop:'shop',fit:'fit'};
 const group=v=>v==='cook'?(cookFrom==='meals'?'meals':'recipes'):(GROUPS[v]||'more');
 let wl=null;
 const needLock=()=>view==='cook'||(view==='shop'&&shopMode==='store');
@@ -253,7 +258,7 @@ function render(){
   $('view').className='wrap'+(view==='shop'&&shopMode==='store'?' store':'');
   wakeLock(needLock());
   const f=fabInfo();$('fab').hidden=!f;if(f){$('fab').innerHTML=ic('plus',28,2.2);$('fab').setAttribute('aria-label',f[1])}
-  ({meals:renderMeals,recipes:renderRecipes,rcol:renderCollection,recipe:renderRecipe,cook:renderCook,shop:renderShop,more:renderMore})[view]();
+  ({meals:renderMeals,recipes:renderRecipes,rcol:renderCollection,recipe:renderRecipe,cook:renderCook,shop:renderShop,fit:Fit.render,more:renderMore})[view]();
   const g=typeof Sync!=='undefined'?Sync.guard():null;
   let top='';
   if(storeFail)top+=`<div class="card warnbox"><b>Speicher voll: Änderungen werden nicht gespeichert</b><p>Der Speicher dieses Handys für die App ist voll. Lade jetzt unter „Mehr“ eine Sicherung herunter und verkleinere die Fotos. Der Abgleich ist angehalten, damit nichts verloren geht.</p><button class="btn main" data-go="more">Zu „Mehr“</button></div>`;
@@ -303,10 +308,10 @@ function renderMore(){
   const lastTxt=l?'Letzte Sicherung: '+new Date(l).toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'}):'Noch keine Sicherung gemacht';
   const wd=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
   const sel=k=>`<select id="set-${k}" data-set="${k}">${wd.map((n,i)=>`<option value="${i}" ${settings[k]===i?'selected':''}>${n}</option>`).join('')}</select>`;
-  let h=`<div class="sec" style="margin-top:6px"><h2>Wochenrhythmus</h2></div><div class="card"><div class="setrow"><label for="set-planDay">Ich plane die nächste Woche ab</label>${sel('planDay')}</div><div class="setrow"><label for="set-shopDay">Mein Einkaufstag</label>${sel('shopDay')}</div><p class="hint" style="margin:10px 0 0">Ab dem Planungstag fragt die Startseite nach der nächsten Woche. Am Einkaufstag erinnert sie dich ans Einkaufen.</p></div>`;
+  let h=Fit.moreHTML()+`<div class="sec"><h2>Wochenrhythmus</h2></div><div class="card"><div class="setrow"><label for="set-planDay">Ich plane die nächste Woche ab</label>${sel('planDay')}</div><div class="setrow"><label for="set-shopDay">Mein Einkaufstag</label>${sel('shopDay')}</div><p class="hint" style="margin:10px 0 0">Ab dem Planungstag fragt die Startseite nach der nächsten Woche. Am Einkaufstag erinnert sie dich ans Einkaufen.</p></div>`;
   h+=`<div class="sec" style="margin-top:6px"><h2>Gemeinsame Sicht</h2></div><div class="card">`;
-  if(Sync.loggedIn())h+=`<div class="bk"><span class="bki">${ic('shield',24)}</span><div><b>Angemeldet als ${esc(Sync.mail()||'Benutzer')}</b><div class="meta" style="font-size:13px;margin-top:2px">${esc(Sync.status())}. Änderungen sehen alle, die mit demselben Zugang angemeldet sind.</div></div></div><button class="btn" data-sysync="1">Jetzt abgleichen</button><button class="btn" data-sylogout="1">Abmelden</button>`;
-  else h+=`<p class="hint" style="margin:0 0 8px">Melde dich mit eurem gemeinsamen Zugang an. Danach sehen alle Handys dieselben Daten. Ohne Anmeldung bleibt alles nur auf diesem Handy.</p><form id="syform" autocomplete="on"><input id="sy-mail" type="email" placeholder="E-Mail" autocomplete="username" aria-label="E-Mail"><input id="sy-pw" type="password" placeholder="Passwort" autocomplete="current-password" aria-label="Passwort" style="margin-top:8px"><button type="submit" class="btn main" style="margin-top:10px">Anmelden</button></form><p class="hint" id="sy-msg" style="margin:8px 0 0">${esc(Sync.err())}</p>`;
+  if(Sync.loggedIn())h+=`<div class="bk"><span class="bki">${ic('shield',24)}</span><div><b>Angemeldet als ${esc(Sync.mail()||'Benutzer')}</b><div class="meta" style="font-size:13px;margin-top:2px">${esc(Sync.status())}. Rezepte, Essensplan und Einkaufsliste seht ihr gemeinsam. Deine Fitnessdaten siehst nur du.</div></div></div><button class="btn" data-sysync="1">Jetzt abgleichen</button><button class="btn" data-sylogout="1">Abmelden</button>`;
+  else h+=`<p class="hint" style="margin:0 0 8px">Melde dich mit deiner eigenen E-Mail an. Danach seht ihr dieselben Rezepte, Pläne und Einkaufslisten. Deine Fitnessdaten bleiben privat. Ohne Anmeldung bleibt alles nur auf diesem Handy.</p><form id="syform" autocomplete="on"><input id="sy-mail" type="email" placeholder="E-Mail" autocomplete="username" aria-label="E-Mail"><input id="sy-pw" type="password" placeholder="Passwort" autocomplete="current-password" aria-label="Passwort" style="margin-top:8px"><button type="submit" class="btn main" style="margin-top:10px">Anmelden</button></form><p class="hint" id="sy-msg" style="margin:8px 0 0">${esc(Sync.err())}</p>`;
   h+=`</div>`;
   const mb=usedMB(),pct=Math.min(100,Math.round(mb/5*100));
   h+=`<div class="sec"><h2>Speicher</h2></div><div class="card"><b>${mb.toFixed(1).replace('.',',')} MB von etwa 5 MB belegt</b><div class="bar5"><i style="width:${pct}%" class="${pct>70?'hi':''}"></i></div><p class="hint" style="margin:8px 0 0">${pct>70?'Der Speicher wird knapp. Verkleinere die Fotos, sonst kann die App bald nichts mehr speichern.':'Hier zählen die Texte. Die Fotos und Cover liegen im großen Browser-Speicher und belegen diesen Platz nicht.'}</p><button class="btn" data-shrink="1" style="margin-top:8px">Fotos verkleinern</button></div>`;
@@ -331,7 +336,7 @@ function renderMore(){
   if(backupText)h+=`<textarea id="btext" readonly aria-label="Sicherung als Text">${esc(backupText)}</textarea>`;
   h+=`</div>`;
   if(hasLegacy())h+=`<div class="sec"><h2>Ausgeblendet</h2></div><div class="card"><p class="hint" style="margin:0">Aufgaben, Gewohnheiten, Notizen, Projekte und Rückblicke sind ausgeblendet. Deine früheren Einträge bleiben erhalten und stecken in jeder Sicherung.</p></div>`;
-  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen und Einkauf · Version 42</p>`;
+  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 43</p>`;
   $('view').innerHTML=h;
 }
 
@@ -373,7 +378,7 @@ function ratingBox(r,title){
   const cur=rateOk(r)?r.rating:null,v=ratingTmp!==null?ratingTmp:cur;
   return `<div class="card ratebox"><b>${title||'Deine Bewertung'}</b><div class="rval" id="rt-val">${v!==null?rateTxt(v)+' <small>von 10</small>':'<small>Noch nicht bewertet</small>'}</div><input type="range" id="rt-range" min="1" max="10" step="0.1" value="${v!==null?v:7}" aria-label="Bewertung von 1 bis 10"><div class="rscale"><span>1</span><span>5</span><span>10</span></div><div class="acts"><button type="button" class="del" data-rtclear="${r.id}" ${cur===null?'hidden':''}>Entfernen</button><button type="button" class="ok" id="rt-save" data-rtsave="${r.id}" ${ratingTmp===null?'disabled':''}>Bewertung speichern</button></div></div>`;
 }
-const recCard=r=>{const m=r.ings.filter(i=>!i.p).length;return `<button class="card pcard${r.img?' hasimg':''}" data-ropen="${r.id}">${r.img?`<img class="pthumb" src="${r.img}" alt="">`:''}<span class="pbody"><div class="phd"><b>${esc(r.name)}</b><span class="meta">${r.portions} Port.</span></div>${rateOk(r)?`<div class="meta" style="margin-top:2px">${rateBadge(r)}</div>`:''}${srcLine(r)?`<div class="meta" style="margin-top:2px">${srcLine(r)}</div>`:''}<div class="meta" style="margin-top:2px">${r.ings.length} Zutaten · ${m} zu kaufen · ${r.ings.length-m} wahrscheinlich vorrätig</div></span></button>`};
+const recCard=r=>{const m=r.ings.filter(i=>!i.p).length;return `<button class="card pcard${r.img?' hasimg':''}" data-ropen="${r.id}">${r.img?`<img class="pthumb" src="${r.img}" alt="">`:''}<span class="pbody"><div class="phd"><b>${esc(r.name)}</b><span class="meta">${r.portions} Port.</span></div>${(t=>t?`<div class="meta" style="margin-top:2px">${t} pro Portion</div>`:'')(Fit.kcalTxt(r))}${rateOk(r)?`<div class="meta" style="margin-top:2px">${rateBadge(r)}</div>`:''}${srcLine(r)?`<div class="meta" style="margin-top:2px">${srcLine(r)}</div>`:''}<div class="meta" style="margin-top:2px">${r.ings.length} Zutaten · ${m} zu kaufen · ${r.ings.length-m} wahrscheinlich vorrätig</div></span></button>`};
 let recQ='';
 function updateRecSearch(){
   const q=recQ.trim().toLowerCase(),main=$('rmain'),res=$('rres');if(!main||!res)return;
@@ -453,7 +458,7 @@ function renderCollection(){
 function dishTile(m){
   const r=m.rid?recOf(m.rid):null,img=r&&r.img;
   const sub=[r&&m.portions?m.portions+' '+(m.portions===1?'Person':'Personen'):'',r&&rateOk(r)?'★ '+rateTxt(r.rating):'',r&&srcLine(r)?srcLine(r):''].filter(Boolean).join(' · ');
-  return `<div class="dish ${img?'':'noimg'}">${img?`<img src="${r.img}" alt="">`:`<span class="dbg">${ic('plate',64,1.2)}</span>`}<button class="dmain" data-medit="${m.id}" aria-label="${esc(m.title)} ändern"></button><div class="dcap"><b>${esc(m.title)}</b>${sub?`<small>${sub}</small>`:''}</div>${m.listed?`<span class="dlist" title="Zutaten stehen auf der Einkaufsliste">${ic('cart',14,2.2)}</span>`:''}${r?`<button class="dcook" data-cook="${r.id}|${m.portions||r.portions}" aria-label="Kochen: ${esc(m.title)}">${ic('plate',18,2)}<span>Kochen</span></button>`:''}</div>`;
+  return `<div class="dish ${img?'':'noimg'}">${img?`<img src="${r.img}" alt="">`:`<span class="dbg">${ic('plate',64,1.2)}</span>`}<button class="dmain" data-medit="${m.id}" aria-label="${esc(m.title)} ändern"></button><div class="dcap"><b>${esc(m.title)}</b>${sub?`<small>${sub}</small>`:''}</div>${m.listed?`<span class="dlist" title="Zutaten stehen auf der Einkaufsliste">${ic('cart',14,2.2)}</span>`:''}${r?`<button class="dnut" data-f="nut|${r.id}" aria-label="Nährwerte: ${esc(m.title)}">${Fit.kcalTxt(r)||'Nährwerte'}</button><button class="dcook" data-cook="${r.id}|${m.portions||r.portions}" aria-label="Kochen: ${esc(m.title)}">${ic('plate',18,2)}<span>Kochen</span></button>`:''}</div>`;
 }
 function renderMeals(){
   const t=today(),mon=mealFrom(),days=[...Array(7)].map((_,i)=>addDays(mon,i));
@@ -710,6 +715,7 @@ function renderRecipe(){
   h+=`<div class="sec"><h2>Unbedingt kaufen</h2><span class="meta">${must.length}</span></div>`+(must.length?must.map(row).join(''):`<div class="empty" style="padding:12px">Keine Zutat markiert.</div>`);
   if(pan.length)h+=`<div class="sec"><h2>Wahrscheinlich vorrätig</h2><span class="meta">${pan.length}</span></div>`+pan.map(row).join('');
   if(r.note)h+=`<div class="sec"><h2>Zubereitung</h2></div><div class="card"><p class="pnote" style="margin:0">${esc(r.note)}</p></div>`;
+  h+=`<div class="sec"><h2>Nährwerte</h2></div>`+Fit.nutCard(r);
   h+=ratingBox(r);
   h+=`<button class="btn" data-redit="${r.id}" style="margin-top:18px">Rezept bearbeiten</button>`;
   $('view').innerHTML=h;
@@ -729,6 +735,7 @@ function renderCook(){
   const steps=(r.note||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
   if(steps.length){h+=`<div class="sec"><h2>Zubereitung</h2></div>`+steps.map((t,k)=>`<button class="crow step ${ck('s'+k)?'done':''}" data-cdone="s${k}"><span class="cb">${ck('s'+k)?ic('check',14,3):k+1}</span><span class="rn">${esc(t)}</span></button>`).join('')}
   else if(!bkr)h+=`<div class="empty" style="padding:12px">Noch keine Zubereitung hinterlegt. Du kannst sie beim Bearbeiten des Rezepts eintragen.</div>`;
+  h+=`<div class="sec"><h2>Nährwerte</h2></div>`+Fit.nutCard(r);
   h+=ratingBox(r,'Wie hat es geschmeckt?');
   h+=`<button class="btn" data-redit="${r.id}" style="margin-top:18px">Rezept bearbeiten</button>`;
   $('view').innerHTML=h;
@@ -826,6 +833,8 @@ $('b-file').addEventListener('change',async e=>{
   const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
   try{sheetCover=await coverFromFile(f,360,0.7);renderCover()}catch(err){toast('Das Bild konnte nicht geladen werden.',true)}
 });
+$('fitform').addEventListener('submit',e=>{e.preventDefault();Fit.submit()});
+$('view').addEventListener('pointermove',Fit.hover);$('view').addEventListener('pointerdown',Fit.hover);
 $('sugform').addEventListener('submit',e=>{e.preventDefault();const n=sugN,c=new Set(sugCu),mr=sugMin;closeSheet();suggestWeek(n,c,mr)});
 document.addEventListener('submit',async e=>{
   if(e.target.id!=='syform')return;
@@ -845,7 +854,7 @@ $('bform').addEventListener('submit',e=>{
 });
 function openSheet(mode,id,pre){
   sheet={mode,id:id||null};
-  $('tplform').hidden=mode!=='tpl';$('mform').hidden=mode!=='meal';$('rform').hidden=mode!=='recipe';$('bform').hidden=mode!=='book';$('sugform').hidden=mode!=='sug';
+  $('tplform').hidden=mode!=='tpl';$('mform').hidden=mode!=='meal';$('rform').hidden=mode!=='recipe';$('bform').hidden=mode!=='book';$('sugform').hidden=mode!=='sug';$('fitform').hidden=mode!=='fit';
   if(mode==='sug'){
     $('sh-title').textContent='Abendessen vorschlagen';renderSug();
   }else if(mode==='tpl'){
@@ -878,7 +887,7 @@ function openSheet(mode,id,pre){
     $('r-del').hidden=!x;
   }
   $('sheet').hidden=false;document.body.classList.add('lock');
-  if(!id)setTimeout(()=>{try{if(!$('sheet').hidden&&!$('sheet').contains(document.activeElement))$(mode==='recipe'?'r-name':mode==='meal'?'m-q':'tpl-ok').focus()}catch(e){}},60);
+  if(!id&&mode!=='fit')setTimeout(()=>{try{if(!$('sheet').hidden&&!$('sheet').contains(document.activeElement))$(mode==='recipe'?'r-name':mode==='meal'?'m-q':'tpl-ok').focus()}catch(e){}},60);
 }
 function closeSheet(){$('sheet').hidden=true;document.body.classList.remove('lock');sheet={mode:null,id:null}}
 $('sh-x').innerHTML=ic('x',18,2);
@@ -924,6 +933,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   const D=b.dataset;
   if(b.id==='fab'){const f=fabInfo();if(f)openSheet(f[0],null,f[0]==='recipe'&&/^\d+$/.test(String(recCol))?{bid:+recCol}:null);return}
+  if(D.f!==undefined){Fit.click(D.f);return}
   // Fenster
   if(D.ip!==undefined){const i=sheetIngs[+D.ip];if(i){i.p=!i.p;renderIngs()}return}
   if(D.ix!==undefined){sheetIngs.splice(+D.ix,1);renderIngs();return}
@@ -1023,7 +1033,8 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{
   const t=e.target;
-  if(t.id==='sname')updateShopSug();
+  if(t.closest&&t.closest('#fitform'))Fit.input(t);
+  else if(t.id==='sname')updateShopSug();
   else if(t.id==='r-iname')updateIngSug();
   else if(t.id==='rt-range'){ratingTmp=Math.round(parseFloat(t.value)*10)/10;$('rt-val').innerHTML=rateTxt(ratingTmp)+' <small>von 10</small>';const sb=$('rt-save');if(sb)sb.disabled=false}
   else if(t.id==='rsearch'){recQ=t.value;updateRecSearch()}

@@ -40,6 +40,7 @@
       <div id="m-pick"></div>
       <div class="acts"><button type="button" class="del" id="m-del" data-mdel="1">Löschen</button><button type="submit" class="ok">Speichern</button></div>
     </form>
+<form id="fitform" autocomplete="off" hidden><div id="fit-body"></div></form>
 <form id="sugform" autocomplete="off" hidden><div id="sug-body"></div></form>
 <form id="bform" autocomplete="off" hidden>
       <input id="b-name" type="text" placeholder="Name des Kochbuchs" required>
@@ -82,7 +83,9 @@
 <input type="file" id="bfile" accept="application/json,.json" hidden>
 <input type="file" id="rfile" accept="application/json,.json" hidden>
 <script src="catalog.js"></script>
+<script src="nutrition.js"></script>
 <script src="sync.js"></script>
+<script src="fit.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

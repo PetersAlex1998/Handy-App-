@@ -8,6 +8,7 @@ const Sync=(()=>{
   const st=(()=>{try{return Object.assign({s:null,last:'1970-01-01T00:00:00Z',sh:{},at:0,err:'',mail:'',repair:[]},JSON.parse(localStorage.getItem(SK))||{})}catch(e){return{s:null,last:'1970-01-01T00:00:00Z',sh:{},at:0,err:'',mail:'',repair:[]}}})();
   COLS.forEach(c=>{if(!st.sh[c])st.sh[c]={}});
   const save=()=>{try{localStorage.setItem(SK,JSON.stringify(st))}catch(e){}};
+  let pulled=false,epoch=0,refreshing=null;      // epoch zählt Kontowechsel, damit nie Daten eines Kontos unter einem anderen landen
   let busy=false,timer=null,again=false,viewStale=false,allow=false,guard=null;
   const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return String(h)+':'+s.length};
   const arr=c=>({shop:shop,recipes:recipes,meals:meals,books:books})[c];
@@ -27,12 +28,16 @@ const Sync=(()=>{
     if(mail){st.mail=mail}
     save();
   }
-  async function refresh(){
+  const refresh=()=>refreshing||(refreshing=doRefresh().finally(()=>{refreshing=null}));
+  async function doRefresh(){
     if(!st.s)return false;
+    const ep=epoch;
     try{
       const r=await raw('/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({refresh_token:st.s.refresh})});
+      if(ep!==epoch)return false;
       if(!r.ok){if(r.status===400||r.status===401||r.status===403){st.s=null;st.err='Bitte neu anmelden.';save()}return false}
-      setSession(await r.json());return true;
+      const j=await r.json();if(ep!==epoch)return false;
+      setSession(j);return true;
     }catch(e){return false}
   }
   async function token(){
@@ -40,10 +45,11 @@ const Sync=(()=>{
     if(st.s.exp-Date.now()<60000){if(!(await refresh()))return st.s?st.s.access:null}
     return st.s?st.s.access:null;
   }
-  async function api(path,opt){
-    let t=await token();if(!t)throw new Error('auth');
+  async function api(path,opt,ep){
+    const chk=()=>{if(ep!==undefined&&ep!==epoch)throw new Error('konto')};
+    let t=await token();chk();if(!t)throw new Error('auth');
     let r=await raw(path,opt,t);
-    if(r.status===401&&await refresh()){t=st.s.access;r=await raw(path,opt,t)}
+    if(r.status===401&&await refresh()){chk();t=st.s.access;r=await raw(path,opt,t)}
     if(r.status===401)throw new Error('auth');
     if(!r.ok)throw new Error('http '+r.status);
     return r;
@@ -52,10 +58,10 @@ const Sync=(()=>{
     try{
       const r=await raw('/auth/v1/token?grant_type=password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:mail,password:pw})});
       if(!r.ok){return r.status===400||r.status===401?'E-Mail oder Passwort stimmt nicht.':'Anmeldung nicht möglich ('+r.status+').'}
-      setSession(await r.json(),mail);st.err='';save();sync();return '';
+      const j=await r.json();epoch++;setSession(j,mail);st.err='';save();sync();return '';
     }catch(e){return 'Keine Verbindung. Bist du online?'}
   }
-  function logout(){st.s=null;st.err='';st.last='1970-01-01T00:00:00Z';st.sh={};COLS.forEach(c=>st.sh[c]={});st.at=0;save()}
+  function logout(){epoch++;pulled=false;st.s=null;st.mail='';st.err='';st.last='1970-01-01T00:00:00Z';st.sh={};COLS.forEach(c=>st.sh[c]={});st.at=0;save()}
 
   const isRepair=(c,id)=>(st.repair||[]).some(x=>x[0]===c&&x[1]===String(id));
   // Bild fehlt im lokalen Bildspeicher: Eintrag erst vom Server holen, damit nicht ein leeres Bild hochgeladen wird
@@ -66,6 +72,7 @@ const Sync=(()=>{
   function diff(){
     const up=[];
     COLS.forEach(c=>{
+      if(c==='settings'&&!pulled&&st.sh.settings.main===undefined)return;   // neues Handy: erst die gemeinsamen Einstellungen holen
       const cur=new Map();
       items(c).forEach(it=>{if(!isRepair(c,it.id))cur.set(String(it.id),it)});
       cur.forEach((it,id)=>{
@@ -157,6 +164,7 @@ const Sync=(()=>{
   }
   async function sync(){
     if(!loggedIn())return;
+    try{Fit.sync()}catch(e){}
     if(busy){again=true;return}
     if(typeof imagesReady!=='undefined'&&!imagesReady)return;
     if(typeof storeFail!=='undefined'&&storeFail){st.err='Speicher auf diesem Handy voll. Der Abgleich ist angehalten, damit nichts verloren geht.';save();return}
@@ -164,7 +172,7 @@ const Sync=(()=>{
     try{
       guard=null;
       await push();
-      const ch=await pull();
+      const ch=await pull();pulled=true;
       if(st.repair&&st.repair.length){st.repair=[];save()}
       await push();
       st.err='';st.at=Date.now();save();
@@ -202,5 +210,5 @@ const Sync=(()=>{
     sync();
   }
   const status=()=>busy?'Abgleich läuft …':st.err?st.err:st.at?'Zuletzt abgeglichen: '+new Date(st.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr':'Noch nicht abgeglichen';
-  return{start,touch,sync,login,logout,loggedIn,status,mail:()=>st.mail,err:()=>st.err,guard:()=>guard,markMissing,confirmDeletes,restoreMissing,keepLocal};
+  return{start,touch,sync,login,logout,loggedIn,status,mail:()=>st.mail,epoch:()=>epoch,api,viewSafe,err:()=>st.err,guard:()=>guard,markMissing,confirmDeletes,restoreMissing,keepLocal};
 })();

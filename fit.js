@@ -1,0 +1,400 @@
+'use strict';
+/* Reiter „Fit“: Essen, Wasser, Cola, Süßes, Bewegung, Gewicht und Maße.
+   Diese Daten sind persönlich. Sie liegen getrennt nach angemeldeter E-Mail und gehen nur in die Tabelle „fit“,
+   deren Zeilenregel jede Zeile auf ihren Besitzer beschränkt, nie in die gemeinsame Tabelle „items“.
+   Beim Laden wird nicht auf app.js zugegriffen, nur später beim Benutzen. */
+const Fit=(()=>{
+  const PRE='alltag.fit.v1|',LOCAL='lokal',T0='1970-01-01T00:00:00Z';
+  let cur=null,S=null,seg='today',date='',syncing=false,timer=null,state='';
+  const num=(v,d=0)=>{const n=typeof v==='number'?v:parseFloat(String(v==null?'':v).replace(',','.'));return Number.isFinite(n)?n:d};
+  const r1=n=>Math.round(n*10)/10;
+  const de=(n,d=0)=>num(n).toLocaleString('de-DE',{maximumFractionDigits:d,minimumFractionDigits:0});
+  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+
+  /* ---------- Speicher, getrennt pro Konto ---------- */
+  const who=()=>(Sync.mail()||'').trim().toLowerCase()||LOCAL;
+  const blank=()=>({recs:{},dirty:{},seen:{},last:T0});
+  const read=w=>{const o=load(PRE+w,null);return o&&o.recs?Object.assign(blank(),o):blank()};
+  function st(){const w=who();if(w!==cur){cur=w;S=read(w);state=''}return S}
+  const persist=()=>put(PRE+cur,S);
+  const rec=id=>st().recs[id]||{};
+  const day=d=>rec('day:'+d);
+  const prof=()=>rec('profile');
+  function edit(id,fn){st();const o=JSON.parse(JSON.stringify(S.recs[id]||{}));fn(o);S.recs[id]=o;S.dirty[id]=Math.max(0,S.dirty[id]||0)+1;persist();touch()}
+  const editDay=(d,fn)=>edit('day:'+d,fn);
+  const dates=()=>Object.keys(st().recs).filter(k=>k.startsWith('day:')).map(k=>k.slice(4)).sort();
+
+  /* ---------- Abgleich mit der persönlichen Tabelle ---------- */
+  const canon=v=>Array.isArray(v)?v.map(canon):v&&typeof v==='object'?Object.keys(v).sort().reduce((o,k)=>(o[k]=canon(v[k]),o),{}):v;
+  const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b));
+  function mergeFirst(server,local){          // beide Seiten kannten sich noch nicht: nichts verlieren
+    const o=Object.assign({},server,local);
+    ['eat','move','items'].forEach(k=>{if(server[k]||local[k]){const m=new Map();(server[k]||[]).concat(local[k]||[]).forEach(x=>m.set(String(x.id),x));o[k]=[...m.values()]}});
+    return o;
+  }
+  function touch(){if(!Sync.loggedIn())return;clearTimeout(timer);timer=setTimeout(sync,1500)}
+  async function sync(){
+    if(!Sync.loggedIn()||syncing)return;
+    syncing=true;st();const w=cur,mine=S,ep=Sync.epoch();
+    const ok=()=>who()===w&&Sync.epoch()===ep;
+    const before=state;let changed=false;
+    try{
+      let off=0,max=mine.last;const since=new Date(Date.parse(mine.last)-5000).toISOString(),rows=[];
+      for(;;){
+        const r=await Sync.api('/rest/v1/fit?select=id,data,updated_at&updated_at=gt.'+encodeURIComponent(since)+'&order=updated_at.asc,id.asc&limit=200&offset='+off,{},ep);
+        const l=await r.json();if(!ok())return;
+        rows.push(...l);if(l.length<200)break;off+=200;
+      }
+      rows.forEach(x=>{
+        if(x.updated_at>max)max=x.updated_at;
+        const id=x.id,dirt=mine.dirty[id];if(!x.data)return;
+        if(dirt>0){if(!mine.seen[id]&&mine.recs[id]){mine.recs[id]=mergeFirst(x.data,mine.recs[id]);changed=true}}
+        else{delete mine.dirty[id];if(!same(mine.recs[id],x.data)){mine.recs[id]=x.data;changed=true}}
+        mine.seen[id]=1;
+      });
+      mine.last=max;put(PRE+w,mine);
+      const ids=Object.keys(mine.dirty);
+      for(let i=0;i<ids.length;i+=40){
+        const part=ids.slice(i,i+40).filter(id=>mine.recs[id]),rev=part.map(id=>mine.dirty[id]);
+        if(!part.length)continue;
+        await Sync.api('/rest/v1/fit?on_conflict=user_id,id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(part.map(id=>({id,data:mine.recs[id]})))},ep);
+        part.forEach((id,k)=>{mine.seen[id]=1;if(mine.dirty[id]===rev[k])delete mine.dirty[id]});
+        put(PRE+w,mine);if(!ok())return;
+      }
+      state='ok';
+    }catch(e){state=e.message==='http 404'?'setup':e.message==='auth'?'auth':'offline'}
+    finally{syncing=false}
+    if(ok()&&(changed||before!==state)&&typeof view!=='undefined'&&(view==='fit'||view==='more')&&Sync.viewSafe())render();
+    if(ok()&&state==='ok'&&Object.keys(mine.dirty).length)touch();
+  }
+  const statusTxt=()=>!Sync.loggedIn()?'Nur auf diesem Handy gespeichert. Melde dich unter „Mehr“ an, dann liegen die Daten auch in deinem Konto.'
+    :state==='ok'?'In deinem Konto gespeichert. Nur du kannst diese Daten sehen.'
+    :state==='setup'?'Bisher nur auf diesem Handy gespeichert: Der private Speicher in deinem Konto ist noch nicht eingerichtet.'
+    :state==='auth'?'Bitte unter „Mehr“ neu anmelden. Bis dahin wird nur auf diesem Handy gespeichert.'
+    :state==='offline'?'Gerade keine Verbindung zum Konto. Deine Einträge sind auf diesem Handy gespeichert und werden nachgereicht.':'Auf diesem Handy gespeichert.';
+
+  /* Einträge aus der Zeit ohne Anmeldung oder aus einer Sicherung: nur Fehlendes ergänzen */
+  function addMissing(recs){
+    st();let n=0;
+    Object.entries(recs||{}).forEach(([id,d])=>{if(/^(profile|favs|day:\d{4}-\d\d-\d\d)$/.test(id)&&d&&typeof d==='object'&&!S.recs[id]){S.recs[id]=d;S.dirty[id]=-1;n++}});
+    if(n){S.last=T0;persist();touch()}return n;
+  }
+  const orphan=()=>who()!==LOCAL&&Object.keys(read(LOCAL).recs).length>0;
+  const exportData=()=>({who:who(),recs:st().recs});
+  const importData=o=>!o||!o.recs?null:o.who===who()?addMissing(o.recs):-1;
+
+  /* ---------- Rechnen ---------- */
+  const ACT=[[1.3,'Kaum Bewegung, viel Sitzen'],[1.45,'Sitzend, etwas Gehen im Alltag'],[1.6,'Viel auf den Beinen oder 2–3× Sport'],[1.75,'Körperliche Arbeit oder 4–5× Sport']];
+  const weights=()=>dates().filter(d=>num(day(d).w)>0).map(d=>({d,w:num(day(d).w)}));
+  function trend(){                       // gleitender Mittelwert, damit Wasser und Tagesform nicht täuschen
+    let t=null,p=null;
+    return weights().map(x=>{if(t===null)t=x.w;else{const n=Math.max(1,Math.round((new Date(x.d)-new Date(p))/864e5));t+=(x.w-t)*(1-Math.pow(0.87,n))}p=x.d;return{d:x.d,w:x.w,t:r1(t)}});
+  }
+  function calc(p,w){
+    const h=num(p.h),y=num(p.y),age=y?new Date().getFullYear()-y:0;
+    if(!(w>0)||!(h>0)||!(age>0))return null;
+    const bmr=10*w+6.25*h-5*age+(p.sex==='m'?5:p.sex==='w'?-161:-78),tdee=bmr*num(p.act,1.45),bmi=w/Math.pow(h/100,2);
+    const floor=p.sex==='m'?1500:p.sex==='w'?1200:1350,notes=[];
+    let target=tdee;
+    if(p.goal!=='halten'){
+      if(age<18)notes.push('Unter 18 rechnet die App kein Defizit. Sprich zum Abnehmen mit einer Ärztin oder einem Arzt.');
+      else if(bmi<20)notes.push('Dein Gewicht ist schon niedrig, deshalb rechnet die App kein Defizit.');
+      else{target=Math.min(tdee,Math.max(floor,tdee-Math.min(500,tdee*0.2)));if(num(p.gw)>0&&num(p.gw)/Math.pow(h/100,2)<18.5)notes.push('Dein Zielgewicht läge im Untergewicht. Wähle besser ein höheres Ziel.')}
+    }
+    const rd=n=>Math.round(n/50)*50;
+    return{tdee:rd(tdee),target:rd(target),floor,notes,prot:Math.round(1.6*Math.min(w,25*Math.pow(h/100,2))/5)*5};
+  }
+  const curW=()=>{const t=trend();return t.length?t[t.length-1].t:0};
+  function goal(){const p=prof(),c=calc(p,curW()),m=num(p.man);return{kcal:m>0?Math.round(m):c?c.target:0,prot:c?c.prot:0,c,man:m>0}}
+  const sum=d=>{
+    const o=day(d),t={k:0,p:0,c:0,f:0};
+    (o.eat||[]).forEach(e=>{const q=num(e.q,1);t.k+=num(e.k)*q;t.p+=num(e.p)*q;t.c+=num(e.c)*q;t.f+=num(e.f)*q});
+    if(num(o.cola)>0&&prof().colaZero!==true){t.k+=num(o.cola)*.42;t.c+=num(o.cola)*.106}
+    return t;
+  };
+  /* Serie: ein Ausrutscher (oder vergessener Tag) pro Woche unterbricht sie nicht, er zählt nur nicht mit */
+  function streak(key){
+    const ds=dates();if(!ds.length)return 0;
+    let n=0,d=today(),miss=null,i=0;
+    if(day(d)[key]===undefined){d=addDays(d,-1)}
+    for(;d>=ds[0]&&i<2000;d=addDays(d,-1),i++){
+      if(day(d)[key]===0)n++;
+      else{if(miss!==null&&i-miss<7)break;miss=i}
+    }
+    return n;
+  }
+  const freeDays=key=>dates().filter(d=>day(d)[key]===0).length;
+  const last=(n,end)=>[...Array(n)].map((_,i)=>addDays(end||today(),i-n+1));
+  const mins=d=>(day(d).move||[]).reduce((s,m)=>s+num(m.min),0);
+  const weekMins=d=>{const m=addDays(d,-dowIdx(d));return [...Array(7)].reduce((s,_,i)=>s+mins(addDays(m,i)),0)};
+  const waterGoal=()=>num(prof().water)||2000,moveGoal=()=>num(prof().move)||150;
+
+  /* ---------- Nährwerte im Rezept ---------- */
+  const own=()=>settings.nut||{};
+  const nutOf=r=>nutRecipe(r,own());
+  const kc=n=>de(Math.round(n/10)*10);
+  function kcalTxt(r){const n=nutOf(r);return n.ok?(n.full?'ca. ':'mind. ')+kc(n.pp.k)+' kcal':''}
+  function nutCard(r){
+    const n=nutOf(r);
+    if(!r.ings||!r.ings.length)return `<div class="card nutc"><b>Nährwerte</b><p class="hint" style="margin:6px 0 0">Trage Zutaten mit Mengen ein, dann rechnet die App die Nährwerte aus.</p></div>`;
+    const row=(l,a,b,u)=>`<tr><th scope="row">${l}</th><td>${a} ${u}</td><td>${b} ${u}</td></tr>`,g=x=>de(Math.round(x));
+    const gl=goal().kcal;
+    let h=`<div class="card nutc"><table><caption>Nährwerte (Schätzung)</caption><thead><tr><td></td><th scope="col">Pro Portion</th><th scope="col">Ganzes Rezept</th></tr></thead><tbody>${row('Energie',kc(n.pp.k),kc(n.total.k),'kcal')}${row('Eiweiß',g(n.pp.p),g(n.total.p),'g')}${row('Kohlenhydrate',g(n.pp.c),g(n.total.c),'g')}${row('Fett',g(n.pp.f),g(n.total.f),'g')}</tbody></table>`;
+    if(gl&&n.ok)h+=`<p class="hint" style="margin:8px 0 0">Eine Portion sind etwa ${Math.round(n.pp.k/gl*100)} % deines Tagesziels.</p>`;
+    if(n.unknown.length)h+=`<div class="nutw"><b>Noch nicht eingerechnet</b><p>Diese Zutaten kenne ich nicht. Tippe eine an und trage die Werte von der Packung ein.</p><div class="mpick">${n.unknown.map(x=>`<button type="button" class="chip" data-f="own|${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`;
+    if(n.noAmt.length)h+=`<div class="nutw"><b>Menge fehlt oder ist unklar</b><p>${n.noAmt.map(esc).join(', ')}. Trage im Rezept eine Menge ein, am besten in Gramm.</p></div>`;
+    h+=`<details class="tbl"><summary>So ist gerechnet</summary><table><thead><tr><th>Zutat</th><th>Menge</th><th>kcal</th></tr></thead><tbody>${n.rows.map(x=>`<tr><td>${esc(x.name)}${x.as!==x.name?`<small>gerechnet als ${esc(x.as)}</small>`:''}</td><td>${de(Math.round(x.g))} g</td><td>${de(Math.round(x.k))}</td></tr>`).join('')}</tbody></table><p class="hint" style="margin:8px 0 0">Richtwerte für das ganze Rezept, bezogen auf rohe Zutaten. Marken und Größen weichen ab.</p></details></div>`;
+    return h;
+  }
+
+  /* ---------- Seite ---------- */
+  const F=(a,l,cls='',x='')=>`<button type="button" class="${cls}" data-f="${esc(a)}" ${x}>${l}</button>`;
+  const bar=(v,g,l)=>`<div class="bar5" role="progressbar" aria-label="${l}" aria-valuemin="0" aria-valuemax="${Math.round(g)}" aria-valuenow="${Math.round(v)}"><i style="width:${g?clamp(v/g*100,0,100):0}%"></i></div>`;
+  function weekDots(key){return `<span class="dots">${last(7,date).map(d=>{const v=day(d)[key];return `<i class="${v===0?'on':v>0?'miss':''} ${d===date?'now':''}"></i>`}).join('')}</span>`}
+  function banner(){
+    let h='';
+    if(orphan()&&!st().noAdopt)h+=`<div class="card"><b>Einträge ohne Konto gefunden</b><p class="hint" style="margin:6px 0 0">Auf diesem Handy liegen Fitnessdaten von vor der Anmeldung. Gehören sie dir (${esc(who())})?</p><div class="acts" style="margin-top:12px">${F('noadopt','Nein')}${F('adopt','Ja, übernehmen','ok')}</div></div>`;
+    return h;
+  }
+  function renderFit(){
+    if(!date||date>today())date=today();
+    const t=today(),isT=date===t;
+    setTop('Fit',seg==='today'?'Dein Tag auf einen Blick':'So entwickelst du dich');
+    let h=`<div class="seg">${[['today','Tag'],['hist','Verlauf']].map(([k,n])=>`<button data-f="seg|${k}" class="${seg===k?'on':''}">${n}</button>`).join('')}</div>`+banner();
+    h+=seg==='today'?dayHTML(t,isT):histHTML();
+    h+=`<p class="hint" style="margin:22px 2px 0;text-align:center">${statusTxt()}</p>`;
+    $('view').innerHTML=h;
+  }
+  function dayHTML(t,isT){
+    const o=day(date),g=goal(),s=sum(date),p=prof(),rest=g.kcal-s.k;
+    const lbl=isT?'Heute':date===addDays(t,-1)?'Gestern':new Date(date+'T00:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
+    let h=`<div class="wk-nav">${F('date|-1',ic('chevL',20,2),'','aria-label="Tag zurück"')}<b>${lbl}</b>${F('date|1',ic('chevR',20,2),'','aria-label="Tag vor" '+(isT?'disabled':''))}</div>`;
+    if(!g.kcal)h+=`<div class="nudge next"><div class="nh"><span class="ni">${ic('flame',18,2)}</span><b>Dein Kalorienziel fehlt noch</b></div><p>Fünf Angaben, dann rechnet die App dein persönliches Tagesziel aus.</p><div class="na">${F('open|profile','Ziel einrichten','nbtn main')}</div></div>`;
+    // Essen
+    h+=`<div class="card fcard">`;
+    if(g.kcal)h+=`<div class="fbig">${rest>=0?kc(rest):kc(-rest)}<small>kcal ${rest>=0?'übrig':'über dem Ziel'}</small></div>${bar(s.k,g.kcal,'Kalorien')}<div class="fmeta"><span>${kc(s.k)} von ${de(g.kcal)} kcal</span><span>Eiweiß ${de(Math.round(s.p))}${g.prot?' von '+g.prot:''} g</span></div>${rest<-50?`<p class="hint" style="margin:8px 0 0">Ein Tag entscheidet nichts. Der Wochenschnitt zählt.</p>`:''}`;
+    else h+=`<div class="fbig">${kc(s.k)}<small>kcal gegessen</small></div>`;
+    const eaten=new Set((o.eat||[]).map(e=>e.m).filter(Boolean));
+    const pl=meals.filter(m=>m.date===date&&!eaten.has(m.id)).sort((a,b)=>'FMA'.indexOf(a.slot)-'FMA'.indexOf(b.slot));
+    h+=pl.map(m=>{const r=m.rid?recOf(m.rid):null,k=r?kcalTxt(r):'';return `<div class="fplan"><span><small>${SLOTL[m.slot]} geplant</small><b>${esc(m.title)}</b><small>${k?k+' pro Portion':'Nährwerte unbekannt'}</small></span>${F('eatplan|'+m.id,ic('check',16,2.6)+' Gegessen','nbtn main')}</div>`}).join('');
+    h+=(o.eat||[]).map(e=>`<div class="feat">${F('entry|'+e.id,`<span>${esc(e.n)}${num(e.q,1)!==1?` <small>${de(e.q,2)}×</small>`:''}</span><b>${de(Math.round(num(e.k)*num(e.q,1)))}</b>`,'fent')}</div>`).join('');
+    if(num(o.cola)>0&&p.colaZero!==true)h+=`<div class="feat"><span class="fent"><span>Cola, ${de(o.cola)} ml</span><b>${de(Math.round(num(o.cola)*.42))}</b></span></div>`;
+    h+=F('open|food',ic('plus',18,2.2)+' Essen eintragen','btn main')+`</div>`;
+    // Wasser
+    const w=num(o.water),wg=waterGoal();
+    h+=`<div class="card fcard"><div class="fh"><b>Wasser</b><span>${de(w/1000,2)} von ${de(wg/1000,2)} l${w>=wg?' '+ic('check',15,3):''}</span></div>${bar(w,wg,'Wasser')}<div class="frow3">${F('water|-250','−250 ml','btn',w?'':'disabled')}${F('water|250','+250 ml','btn main')}${F('water|500','+500 ml','btn main')}</div></div>`;
+    // Cola und Süßes
+    const hab=(key,title,yes,no,noLbl)=>{const v=o[key],n=streak(key);return `<div class="card fcard"><div class="fh"><b>${title}</b>${weekDots(key)}</div><div class="fmeta" style="margin-top:4px"><span>${n?`Serie: <b>${n} ${n===1?'Tag':'Tage'}</b>`:'Starte heute deine Serie'}</span><span>${freeDays(key)} insgesamt</span></div><div class="frow2">${F(key+'|0',(v===0?ic('check',16,2.6)+' ':'')+yes,'btn'+(v===0?' main':''),`aria-pressed="${v===0}"`)}${F(key+'|'+no,noLbl(v),'btn'+(v>0?' had':''),`aria-pressed="${v>0}"`)}</div>${v>0&&n?`<p class="hint" style="margin:8px 0 0">Ein Ausrutscher pro Woche unterbricht deine Serie nicht.</p>`:''}</div>`};
+    h+=hab('cola','Ohne Cola','Keine Cola','+250',v=>v>0?de(v)+' ml · +250':'Cola getrunken');
+    h+=hab('sweet','Ohne Süßes und Snacks','Nichts Süßes','1',()=>'Hatte etwas');
+    // Bewegung
+    const wm=weekMins(date),mg=moveGoal();
+    h+=`<div class="card fcard"><div class="fh"><b>Bewegung</b><span>${de(wm)} von ${de(mg)} Min. diese Woche${wm>=mg?' '+ic('check',15,3):''}</span></div>${bar(wm,mg,'Bewegung')}${(o.move||[]).map(m=>`<div class="feat"><span class="fent"><span>${esc(m.t)}</span><b>${de(m.min)} Min.</b></span>${F('movedel|'+m.id,ic('x',16,2),'fx',`aria-label="${esc(m.t)} entfernen"`)}</div>`).join('')}<div class="frow2">${F('movequick|Spaziergang|30','Spaziergang 30','btn')}${F('open|move',ic('plus',16,2.2)+' Training','btn main')}</div></div>`;
+    // Gewicht
+    const tr=trend(),l=tr[tr.length-1];
+    h+=`<div class="card fcard"><div class="fh"><b>Gewicht</b><span>${l?'Trend '+de(l.t,1)+' kg':'Noch kein Eintrag'}</span></div><div class="fw"><input id="fit-w" type="text" inputmode="decimal" placeholder="${l?de(l.w,1):'z. B. 82,4'}" value="${num(o.w)?de(o.w,1):''}" aria-label="Gewicht in Kilogramm"><span>kg</span>${F('weight','Speichern','btn main')}</div>${F('open|body','Körpermaße eintragen','link')}</div>`;
+    return h;
+  }
+  const MEAS=[['taille','Taille','cm'],['bauch','Bauch','cm'],['huefte','Hüfte','cm'],['brust','Brust','cm'],['arm','Oberarm','cm'],['bein','Oberschenkel','cm'],['kfa','Körperfett','%']];
+  function chart(){
+    const all=trend(),from=addDays(today(),-90),l=all.filter(x=>x.d>=from);
+    if(l.length<2)return `<div class="empty" style="padding:16px 8px"><b>Noch keine Kurve</b>Ab zwei Wiegetagen siehst du hier deinen Verlauf. Am besten morgens und immer unter gleichen Bedingungen.</div>`;
+    const W=340,H=170,L=34,R=44,T=12,B=22,vs=l.flatMap(x=>[x.w,x.t]);
+    let lo=Math.floor(Math.min(...vs)-.5),hi=Math.ceil(Math.max(...vs)+.5);
+    const t0=+new Date(l[0].d),t1=+new Date(l[l.length-1].d),X=d=>L+(+new Date(d)-t0)/(t1-t0)*(W-L-R),Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+    const sd=d=>new Date(d+'T00:00').toLocaleDateString('de-DE',{day:'numeric',month:'short'}),e=l[l.length-1];
+    return `<div class="fchart" data-chart="${esc(JSON.stringify(l.map(x=>[r1(X(x.d)),r1(Y(x.t)),sd(x.d),de(x.t,1),de(x.w,1)])))}"><p class="fcap" aria-live="polite">Linie: Trend. Punkte: einzelne Messungen.</p><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gewichtstrend von ${de(l[0].t,1)} auf ${de(e.t,1)} Kilogramm">
+      ${[lo,(lo+hi)/2,hi].map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${de(v,1)}</text>`).join('')}
+      <text x="${L}" y="${H-4}">${sd(l[0].d)}</text><text x="${W-R}" y="${H-4}" text-anchor="end">${sd(e.d)}</text>
+      ${l.map(x=>`<circle cx="${r1(X(x.d))}" cy="${r1(Y(x.w))}" r="2.5" class="raw"/>`).join('')}
+      <polyline points="${l.map(x=>r1(X(x.d))+','+r1(Y(x.t))).join(' ')}" class="tl"/>
+      <circle cx="${r1(X(e.d))}" cy="${r1(Y(e.t))}" r="4" class="end"/><text x="${W-R+8}" y="${Y(e.t)+4}" class="lab">${de(e.t,1)}</text>
+      <line class="xh" y1="${T}" y2="${H-B}" x1="0" x2="0" visibility="hidden"/></svg></div>
+      <details class="tbl"><summary>Als Tabelle</summary><table><thead><tr><th>Tag</th><th>Gewogen</th><th>Trend</th></tr></thead><tbody>${l.slice().reverse().map(x=>`<tr><td>${sd(x.d)}</td><td>${de(x.w,1)} kg</td><td>${de(x.t,1)} kg</td></tr>`).join('')}</tbody></table></details>`;
+  }
+  function week(end){
+    const ds=last(7,end),g=goal().kcal,f=ds.filter(d=>(day(d).eat||[]).length);
+    const ks=f.map(d=>sum(d).k),tr=trend().filter(x=>x.d<=end),old=tr.filter(x=>x.d<=addDays(end,-7)).pop(),nw=tr[tr.length-1];
+    return{food:f.length,avg:ks.length?ks.reduce((a,b)=>a+b,0)/ks.length:0,inGoal:g?f.filter(d=>sum(d).k<=(num(day(d).g)||g)*1.05).length:0,water:ds.filter(d=>num(day(d).water)>=waterGoal()).length,cola:ds.filter(d=>day(d).cola===0).length,sweet:ds.filter(d=>day(d).sweet===0).length,move:ds.reduce((s,d)=>s+mins(d),0),dw:old&&nw&&nw.d>addDays(end,-7)?r1(nw.t-old.t):null};
+  }
+  function histHTML(){
+    const p=prof(),g=goal(),a=week(today()),tr=trend();
+    let h=`<div class="sec"><h2>Letzte 7 Tage</h2></div><div class="card fcard"><div class="ftiles">`;
+    const tile=(v,l)=>`<div><b>${v}</b><small>${l}</small></div>`;
+    h+=tile(a.food?kc(a.avg):'–','kcal im Schnitt'+(g.kcal?', Ziel '+de(g.kcal):''))+tile(a.dw===null?'–':(a.dw>0?'+':a.dw<0?'−':'±')+de(Math.abs(a.dw),1)+' kg','Gewichtstrend')+tile(a.cola+' / 7','Tage ohne Cola')+tile(a.sweet+' / 7','Tage ohne Süßes')+tile(a.water+' / 7','Tage Wasserziel')+tile(de(a.move),'Minuten bewegt')+`</div>`;
+    const good=[[a.cola>=5,'kaum Cola'],[a.move>=moveGoal(),'Bewegungsziel geschafft'],[a.water>=5,'genug getrunken'],[a.sweet>=4,'wenig Süßes'],[a.food>=4&&g.kcal&&a.inGoal>=a.food*.7,'meist im Kalorienziel']].filter(x=>x[0]).map(x=>x[1]);
+    const any=a.food+a.cola+a.sweet+a.water+a.move>0;
+    const foc=a.food<4?'Trag an mindestens vier Tagen dein Essen ein. Das ist der größte Hebel.':g.kcal&&a.avg>g.kcal*1.05?`Du liegst im Schnitt ${kc(a.avg-g.kcal)} kcal über dem Ziel. Schau zuerst auf Getränke und Snacks.`:a.cola<5?'Ersetze Cola an einem Tag mehr durch Wasser.':a.move<moveGoal()?'Noch ein Spaziergang mehr bringt dich näher ans Bewegungsziel.':a.water<5?'Stell dir morgens eine volle Wasserflasche hin.':'Weiter so. Halte diese Woche einfach das Tempo.';
+    h+=`<p class="fnote">${good.length?`<b>Lief gut:</b> ${good.join(', ')}.<br>`:''}<b>${any?'Fokus für die nächsten Tage:':'So geht es los:'}</b> ${foc}</p></div>`;
+    h+=`<div class="sec"><h2>Gewicht</h2><span class="meta">letzte 90 Tage</span></div><div class="card fcard">${chart()}`;
+    if(tr.length>1){const d=r1(tr[tr.length-1].t-tr[0].t),gw=num(p.gw),left=r1(tr[tr.length-1].t-gw);h+=`<p class="fnote">Seit dem Start: <b>${d>0?'+':d<0?'−':'±'}${de(Math.abs(d),1)} kg</b>${gw>0&&p.goal!=='halten'?left>0?`, noch ${de(left,1)} kg bis zum Ziel`:', Ziel erreicht':''}.</p>`}
+    h+=`</div>`;
+    const usual=num(p.colaMl);
+    h+=`<div class="sec"><h2>Nicht getrunkene Cola</h2></div><div class="card fcard">`;
+    if(usual>0){const ds=dates().filter(d=>day(d).cola!==undefined),ml=ds.reduce((s,d)=>s+Math.max(0,usual-num(day(d).cola)),0);
+      h+=`<div class="fbig">${de(ml/1000,1)}<small>Liter gespart</small></div><p class="fnote">${p.colaZero===true?'Gerechnet':`Das sind rund <b>${de(Math.round(ml*.42/10)*10)} kcal</b> und <b>${de(Math.round(ml*.106))} g Zucker</b>. Gerechnet`} mit früher ${de(usual)} ml pro Tag über ${ds.length} ${ds.length===1?'eingetragenen Tag':'eingetragene Tage'}.</p>`}
+    else h+=`<p class="hint" style="margin:0">Trag ein, wie viel Cola du früher am Tag getrunken hast. Dann siehst du hier, wie viel du schon weggelassen hast.</p>${F('open|profile','Menge eintragen','btn')}`;
+    h+=`</div><div class="sec"><h2>Körpermaße</h2></div><div class="card fcard">`;
+    const rows=MEAS.map(([k,n,u])=>{const l=dates().filter(d=>num((day(d).m||{})[k])>0).map(d=>num(day(d).m[k]));if(!l.length)return'';const d=r1(l[l.length-1]-l[0]);return `<div class="rrow"><span class="rn">${n}</span><span class="ra">${de(l[l.length-1],1)} ${u}${l.length>1?` (${d>0?'+':d<0?'−':'±'}${de(Math.abs(d),1)})`:''}</span></div>`}).join('');
+    h+=(rows||`<p class="hint" style="margin:0">Einmal im Monat messen reicht. Maße zeigen Fortschritt auch dann, wenn die Waage stillsteht.</p>`)+F('open|body',rows?'Neu messen':'Körpermaße eintragen','btn')+`</div>`;
+    return h;
+  }
+  function moreHTML(){
+    const g=goal(),w=who();
+    return `<div class="sec" style="margin-top:6px"><h2>Mein Kalorienbedarf</h2></div><div class="card"><b>${g.kcal?de(g.kcal)+' kcal pro Tag':'Noch nicht eingerichtet'}</b><p class="hint" style="margin:4px 0 0">${g.kcal?(g.man?'Von dir selbst festgelegt.':'Berechnet aus deinen Angaben und deinem Gewichtstrend.')+(g.c?` Zum Halten bräuchtest du etwa ${de(g.c.tdee)} kcal.`:''):'Die App rechnet ihn aus Größe, Gewicht, Alter und Aktivität. Du kannst den Wert jederzeit ändern.'}</p><p class="hint" style="margin:6px 0 0">${w===LOCAL?'Du bist nicht angemeldet. Der Wert gilt nur auf diesem Handy.':`Gilt nur für ${esc(w)}.`}</p>${F('open|profile',g.kcal?'Ziel und Angaben ändern':'Kalorienbedarf berechnen','btn main')}</div>`;
+  }
+
+  /* ---------- Fenster ---------- */
+  let sh={},q='';
+  const TITLE={food:'Essen eintragen',amount:'Wie viel?',free:'Kalorien eintragen',entry:'Eintrag ändern',move:'Training eintragen',body:'Körpermaße',profile:'Mein Kalorienbedarf',nut:'Nährwerte',own:'Nährwert ergänzen'};
+  function open(k,x){sh=Object.assign({k},x);if(k==='food')q='';openSheet('fit');$('sh-title').textContent=TITLE[k];body();const p=document.querySelector('#sheet .panel');if(p)p.scrollTop=0}
+  const inp=(id,l,v,ph='',x='')=>`<div class="lbl">${l}</div><input id="${id}" type="text" inputmode="decimal" autocomplete="off" value="${v===undefined||v===null||v===0?'':esc(typeof v==='number'?String(v).replace('.',','):v)}" placeholder="${ph}" aria-label="${l}" ${x}>`;
+  const opts=(l,v)=>l.map(([k,n])=>`<option value="${k}" ${String(k)===String(v)?'selected':''}>${n}</option>`).join('');
+  const favs=()=>rec('favs').items||[];
+  const isFav=n=>favs().some(f=>f.n===n);
+  function recent(){const m=new Map();last(30).reverse().forEach(d=>(day(d).eat||[]).slice().reverse().forEach(e=>{if(!m.has(e.n))m.set(e.n,e)}));return[...m.values()]}
+  const perGram=e=>({k:e.k/100,p:e.p/100,c:e.c/100,f:e.f/100});
+  function foodList(){
+    const s=nutNorm(q),hit=n=>nutNorm(n).includes(s);
+    const row=(a,n,sub,k,fav)=>`<div class="ffood">${F(a,`<span class="st"><b>${esc(n)}</b><small>${sub}</small></span><span class="stag">${k}</span>`,'srow')}${fav===undefined?'':F('fav|'+n,ic('star',20,isFav(n)?2.6:1.6),'fstar'+(isFav(n)?' on':''),`aria-label="Favorit" aria-pressed="${isFav(n)}"`)}</div>`;
+    const fv=favs().filter(f=>!s||hit(f.n)),rc=recent().filter(e=>!isFav(e.n)&&(!s||hit(e.n))).slice(0,s?5:8);
+    let h='';
+    if(fv.length)h+=`<div class="lbl">Favoriten</div>`+fv.map(f=>row('log|fav|'+f.id,f.n,'Ein Tipp trägt es ein',kc(f.k)+' kcal',1)).join('');
+    if(rc.length)h+=`<div class="lbl">Zuletzt gegessen</div>`+rc.map(e=>row('log|rec|'+e.n,e.n,'Ein Tipp trägt es ein',kc(e.k)+' kcal',1)).join('');
+    if(s){
+      const rs=recipes.filter(r=>hit(r.name)).slice(0,8);
+      if(rs.length)h+=`<div class="lbl">Rezepte</div>`+rs.map(r=>row('pick|r|'+r.id,r.name,'pro Portion',(kcalTxt(r)||'offen').replace(' kcal',''))).join('');
+      const ow=Object.keys(own()).filter(hit).map(n=>({n:cap(n),e:nutFind(n,own())})),fs=ow.concat(nutSuggest(q,10)).slice(0,10);
+      if(fs.length)h+=`<div class="lbl">Lebensmittel</div>`+fs.map(x=>row('pick|f|'+x.n,x.n,'pro 100 g',de(Math.round(x.e.k))+' kcal')).join('');
+      if(!fv.length&&!rc.length&&!rs.length&&!fs.length)h+=`<p class="hint" style="margin-top:12px">Dazu finde ich nichts. Trag einfach die Kalorien ein.</p>`;
+    }else if(!fv.length&&!rc.length)h+=`<p class="hint" style="margin-top:12px">Tippe oben ein, was du gegessen hast, zum Beispiel „Banane“ oder den Namen eines Rezepts. Was du öfter isst, steht danach direkt hier.</p>`;
+    return h+F('free',s?`Nur Kalorien für „${esc(q.trim())}“`:'Nur Kalorien eintragen','btn');
+  }
+  function amount(){
+    if(sh.t==='r'){const n=nutOf(sh.r);return{n:sh.r.name,k:n.pp.k,p:n.pp.p,c:n.pp.c,f:n.pp.f,q:sh.q}}
+    const g=nutGrams(sh.e,num(sh.a),sh.u)||0,p=perGram(sh.e);
+    return{n:`${sh.n}, ${de(num(sh.a),2)} ${sh.u}`,k:p.k*g,p:p.p*g,c:p.c*g,f:p.f*g,q:1};
+  }
+  const amtTxt=()=>{const a=amount();return `${kc(a.k*a.q)} kcal · Eiweiß ${de(Math.round(a.p*a.q))} g · KH ${de(Math.round(a.c*a.q))} g · Fett ${de(Math.round(a.f*a.q))} g`};
+  const portions=v=>`<div class="stepper"><button type="button" data-f="q|-0.5" aria-label="Weniger">${ic('chevL',20,2)}</button><b>${de(v,2)} ${v===1?'Portion':'Portionen'}</b><button type="button" data-f="q|0.5" aria-label="Mehr">${ic('chevR',20,2)}</button></div>`;
+  const okBtn=l=>`<div class="acts"><button type="submit" class="ok">${l}</button></div>`;
+  function body(){
+    const k=sh.k,B=$('fit-body');let h='';
+    if(k==='food')h=`<input id="fit-q" type="search" value="${esc(q)}" placeholder="Was hast du gegessen?" aria-label="Essen suchen" autocomplete="off" enterkeyhint="search"><div id="fit-l">${foodList()}</div>`;
+    else if(k==='amount'){
+      h=`<b class="fname">${esc(sh.t==='r'?sh.r.name:sh.n)}</b>`;
+      if(sh.t==='r')h+=portions(sh.q);
+      else h+=`<div class="two" style="margin-top:10px"><input id="fit-a" type="text" inputmode="decimal" value="${esc(String(sh.a).replace('.',','))}" aria-label="Menge"><select id="fit-u" aria-label="Einheit">${opts(sh.us.map(u=>[u,u]),sh.u)}</select></div>`;
+      h+=`<p class="fsum" id="fit-sum">${amtTxt()}</p>`;
+      if(sh.t==='r'&&!nutOf(sh.r).full)h+=`<p class="hint">Einige Zutaten sind noch nicht eingerechnet. Der echte Wert liegt höher.</p>`;
+      h+=okBtn('Eintragen');
+    }else if(k==='free')h=`<div class="lbl" style="margin-top:4px">Was war es?</div><input id="fit-n" type="text" value="${esc(sh.n||'')}" placeholder="z. B. Kantine" aria-label="Was war es?" autocomplete="off">`+inp('fit-k','Kalorien','','z. B. 650')+`<div class="mpick">${[200,400,600,800,1000].map(n=>F('setk|'+n,n,'chip')).join('')}</div><p class="hint" style="margin:10px 0 0">Grobe Hilfe: Snack 200, kleine Mahlzeit 400, normale 600, große 800 bis 1000.</p>`+okBtn('Eintragen');
+    else if(k==='entry'){const e=sh.e;h=`<b class="fname">${esc(e.n)}</b>${portions(num(sh.q,1))}<p class="fsum">${kc(num(e.k)*sh.q)} kcal · Eiweiß ${de(Math.round(num(e.p)*sh.q))} g</p><p class="hint" style="text-align:center">${F('fav|'+e.n,isFav(e.n)?'Aus Favoriten entfernen':'Als Favorit merken','link')}</p><div class="acts">${F('entrydel|'+e.id,'Löschen','del')}<button type="submit" class="ok">Speichern</button></div>`}
+    else if(k==='move')h=`<div class="mpick" style="margin-top:4px">${['Krafttraining','Laufen','Radfahren','Schwimmen','Spaziergang','Yoga','Fußball'].map(n=>F('movet|'+n,n,'chip'+(sh.t===n?' on':''))).join('')}</div><div class="lbl">Oder eigene Aktivität</div><input id="fit-n" type="text" value="${esc(sh.t||'')}" aria-label="Aktivität" autocomplete="off">`+inp('fit-min','Minuten',sh.min||45)+`<p class="hint" style="margin:10px 0 0">Bewegung erhöht dein Kalorienziel nicht zusätzlich. Sie steckt schon in deiner Aktivitätsstufe.</p>`+okBtn('Eintragen');
+    else if(k==='body'){const m=day(date).m||{};h=`<p class="hint" style="margin:0">Fülle nur aus, was du messen möchtest.</p><div class="two fmeas">${MEAS.map(([x,n,u])=>`<div>${inp('fm-'+x,n+' ('+u+')',num(m[x])||'')}</div>`).join('')}</div>`+okBtn('Speichern')}
+    else if(k==='nut')h=`<b class="fname">${esc(sh.r.name)}</b>${nutCard(sh.r)}`;
+    else if(k==='own'){const o=own()[nutNorm(sh.n)]||[];h=`<b class="fname">${esc(sh.n)}</b><p class="hint" style="margin:4px 0 0">Die Werte stehen auf der Packung unter „Nährwerte pro 100 g“. Sie gelten für alle Rezepte und auch für deinen Haushalt.</p>`+inp('fo-k','kcal pro 100 g',o[0])+`<div class="three"><div>${inp('fo-p','Eiweiß g',o[1])}</div><div>${inp('fo-c','Kohlenh. g',o[2])}</div><div>${inp('fo-f','Fett g',o[3])}</div></div>`+inp('fo-g','Gramm pro Stück oder Packung (optional)',o[4])+okBtn('Speichern')}
+    else if(k==='profile'){
+      const p=prof(),w=curW();
+      h=`<p class="hint" style="margin:0">Nur für dich${who()===LOCAL?'':' ('+esc(who())+')'}. Andere sehen diese Angaben nicht.</p>
+      <div class="lbl">Ziel</div><select id="fp-goal" aria-label="Ziel">${opts([['abnehmen','Abnehmen'],['halten','Gewicht halten']],p.goal||'abnehmen')}</select>
+      <div class="two"><div><div class="lbl">Geschlecht</div><select id="fp-sex" aria-label="Geschlecht">${opts([['','Keine Angabe'],['m','Männlich'],['w','Weiblich']],p.sex||'')}</select></div><div>${inp('fp-y','Geburtsjahr',p.y?String(p.y):'','z. B. 1990')}</div><div>${inp('fp-h','Größe in cm',num(p.h)||'')}</div><div>${inp('fp-w','Gewicht in kg',w||'')}</div></div>
+      ${inp('fp-gw','Zielgewicht in kg (optional)',num(p.gw)||'')}
+      <div class="lbl">Aktivität</div><select id="fp-act" aria-label="Aktivität">${opts(ACT,p.act||1.45)}</select>
+      <div id="fp-calc" class="fcalc"></div>
+      ${inp('fp-man','Eigener Wert in kcal (optional)',num(p.man)||'','leer = berechneter Wert')}
+      <p class="hint" style="margin:8px 0 0">Schätzung für gesunde Erwachsene. In Schwangerschaft und Stillzeit, bei Diabetes, Essstörungen oder anderen Erkrankungen kläre dein Ziel bitte ärztlich.</p>
+      <div class="two"><div>${inp('fp-water','Wasserziel in Liter',waterGoal()/1000)}</div><div>${inp('fp-move','Bewegung Min./Woche',moveGoal())}</div></div>
+      <div class="two"><div>${inp('fp-cola','Cola früher, ml/Tag',num(p.colaMl)||'','z. B. 1000')}</div><div><div class="lbl">Sorte</div><select id="fp-zero" aria-label="Cola-Sorte">${opts([['0','Mit Zucker'],['1','Zero oder Light']],p.colaZero===true?'1':'0')}</select></div></div>`+okBtn('Speichern');
+    }
+    B.innerHTML=h;if(k==='profile')calcView();
+  }
+  const val=id=>{const e=$(id);return e?e.value.trim():''},nv=(id,a,b)=>{const n=num(val(id));return n>=a&&n<=b?n:0};
+  const formProf=()=>({goal:val('fp-goal'),sex:val('fp-sex'),y:nv('fp-y',1900,new Date().getFullYear()-10),h:nv('fp-h',120,230),gw:nv('fp-gw',35,300),act:num(val('fp-act'),1.45),man:nv('fp-man',500,8000)});
+  function calcView(){
+    const p=formProf(),c=calc(p,nv('fp-w',30,350)),e=$('fp-calc');if(!e)return;
+    if(!c){e.innerHTML='<small>Mit Geburtsjahr, Größe und Gewicht rechne ich dein Ziel aus.</small>';return}
+    e.innerHTML=`<small>${p.man?'Dein eigener Wert':'Dein Tagesziel'}</small><b>${de(p.man||c.target)} kcal</b><small>Zum Halten brauchst du etwa ${de(c.tdee)} kcal${p.man?`, berechnetes Ziel: ${de(c.target)} kcal`:c.target<c.tdee?`, also ${de(c.tdee-c.target)} kcal weniger am Tag`:''}.</small>${c.notes.concat(p.man&&p.man<c.floor?[`${de(p.man)} kcal sind sehr wenig. Unter ${de(c.floor)} kcal bitte nur mit ärztlicher Begleitung.`]:[]).map(n=>`<p>${n}</p>`).join('')}`;
+  }
+
+  /* ---------- Aktionen ---------- */
+  function addEat(e,msg){
+    const g=goal().kcal,id=uid(),d=date;
+    editDay(d,o=>{o.eat=(o.eat||[]).concat(Object.assign({id,q:1},e,{k:r1(e.k),p:r1(num(e.p)),c:r1(num(e.c)),f:r1(num(e.f))}));if(g)o.g=g});
+    if(!$('sheet').hidden)closeSheet();
+    render();toastUndo((msg||e.n)+' eingetragen',()=>editDay(d,o=>{o.eat=(o.eat||[]).filter(x=>x.id!==id)}));
+  }
+  function addMove(t,min){const d=date,id=uid();editDay(d,o=>{o.move=(o.move||[]).concat({id,t,min})});if(!$('sheet').hidden)closeSheet();render();toastUndo(t+' eingetragen',()=>editDay(d,o=>{o.move=(o.move||[]).filter(x=>x.id!==id)}))}
+  function toggleFav(n){
+    const e=(day(date).eat||[]).concat(recent()).find(x=>x.n===n),has=isFav(n);if(!has&&!e)return;
+    edit('favs',o=>{o.items=has?(o.items||[]).filter(f=>f.n!==n):(o.items||[]).concat({id:uid(),n,k:num(e.k),p:num(e.p),c:num(e.c),f:num(e.f)})});
+  }
+  function click(arg){
+    const i=arg.indexOf('|'),a=i<0?arg:arg.slice(0,i),v=i<0?'':arg.slice(i+1);
+    if(a==='seg'){seg=v;window.scrollTo(0,0);render()}
+    else if(a==='date'){date=addDays(date,+v);if(date>today())date=today();render()}
+    else if(a==='open')open(v,v==='move'?{t:'Krafttraining'}:{});
+    else if(a==='water'){editDay(date,o=>{o.water=clamp(num(o.water)+(+v),0,10000)});render()}
+    else if(a==='cola'){editDay(date,o=>{if(v==='0'){if(o.cola===0)delete o.cola;else o.cola=0}else o.cola=clamp(num(o.cola)+250,0,10000)});render()}
+    else if(a==='sweet'){editDay(date,o=>{if(o.sweet===+v)delete o.sweet;else o.sweet=+v});render()}
+    else if(a==='movequick'){const[t,m]=v.split('|');addMove(t,+m)}
+    else if(a==='movedel'){const d=date,old=(day(d).move||[]).find(x=>String(x.id)===v);if(!old)return;editDay(d,o=>{o.move=o.move.filter(x=>String(x.id)!==v)});render();toastUndo('Entfernt',()=>editDay(d,o=>{o.move=(o.move||[]).concat(old)}))}
+    else if(a==='movet'){sh.min=val('fit-min');sh.t=v;body()}
+    else if(a==='weight'){
+      const raw=val('fit-w'),w=num(raw);if(raw&&(w<30||w>350)){toast('Bitte ein Gewicht zwischen 30 und 350 kg eintragen.',true);return}
+      editDay(date,o=>{if(raw)o.w=r1(w);else delete o.w});render();toast(raw?'Gewicht gespeichert':'Gewicht entfernt',true);
+    }
+    else if(a==='eatplan'){
+      const m=meals.find(x=>String(x.id)===v);if(!m)return;const r=m.rid?recOf(m.rid):null,n=r?nutOf(r):null;
+      if(n&&n.ok)addEat({n:r.name,k:n.pp.k,p:n.pp.p,c:n.pp.c,f:n.pp.f,m:m.id});else open('free',{n:m.title,m:m.id});
+    }
+    else if(a==='entry'){const e=(day(date).eat||[]).find(x=>String(x.id)===v);if(e)open('entry',{e,q:num(e.q,1)})}
+    else if(a==='entrydel'){const d=date,e=(day(d).eat||[]).find(x=>String(x.id)===v);if(!e)return;editDay(d,o=>{o.eat=o.eat.filter(x=>String(x.id)!==v)});closeSheet();render();toastUndo('Eintrag gelöscht',()=>editDay(d,o=>{o.eat=(o.eat||[]).concat(e)}))}
+    else if(a==='q'){sh.q=clamp(num(sh.q,1)+(+v),.5,10);body()}
+    else if(a==='log'){const j=v.indexOf('|'),x=v.slice(0,j),y=v.slice(j+1),e=x==='fav'?favs().find(f=>String(f.id)===y):recent().find(z=>z.n===y);if(e)addEat({n:e.n,k:num(e.k),p:num(e.p),c:num(e.c),f:num(e.f)})}
+    else if(a==='pick'){
+      const j=v.indexOf('|'),x=v.slice(0,j),y=v.slice(j+1);
+      if(x==='r'){const r=recOf(+y);if(!r)return;if(nutOf(r).ok)open('amount',{t:'r',r,q:1});else open('free',{n:r.name})}
+      else{const e=nutFind(y,own());if(!e)return;const us=Object.keys(e.u).filter(u=>u!=='ml'&&u!=='Prise'),b=['Stk','Glas','Scheibe'].find(u=>us.includes(u));open('amount',{t:'f',n:y,e,us:us.concat(['EL','TL'].filter(u=>!us.includes(u)),['g','ml']),u:b||'g',a:b?1:100})}
+    }
+    else if(a==='free')open('free',{n:q.trim()});
+    else if(a==='setk')$('fit-k').value=v;
+    else if(a==='fav'){toggleFav(v);if(sh.k==='food')$('fit-l').innerHTML=foodList();else body()}
+    else if(a==='nut'){const r=recOf(+v);if(r)open('nut',{r})}
+    else if(a==='own')open('own',{n:v});
+    else if(a==='adopt'){const n=addMissing(read(LOCAL).recs);try{localStorage.removeItem(PRE+LOCAL)}catch(e){}render();toast(n+' '+(n===1?'Eintrag':'Einträge')+' übernommen',true)}
+    else if(a==='noadopt'){st().noAdopt=true;persist();render()}
+  }
+  function submit(){
+    const k=sh.k;
+    if(k==='food'){const a=document.activeElement;if(a&&a.blur)a.blur();return}
+    if(k==='amount'){const a=amount();if(!(a.k*a.q>=0)||(sh.t==='f'&&!(num(sh.a)>0))){toast('Bitte eine Menge eintragen.',true);return}addEat(a);return}
+    if(k==='free'){const n=val('fit-n')||'Mahlzeit',c=num(val('fit-k'));if(!(c>0&&c<=10000)){toast('Bitte die Kalorien eintragen.',true);return}addEat(Object.assign({n,k:c},sh.m?{m:sh.m}:{}));return}
+    if(k==='entry'){const id=sh.e.id,v=sh.q;editDay(date,o=>{const e=(o.eat||[]).find(x=>x.id===id);if(e)e.q=v})}
+    else if(k==='move'){const t=val('fit-n')||'Training',m=Math.round(num(val('fit-min')));if(!(m>0&&m<=1440)){toast('Bitte die Minuten eintragen.',true);return}addMove(t.slice(0,60),m);return}
+    else if(k==='body'){const m={};MEAS.forEach(([x])=>{const v=nv('fm-'+x,1,300);if(v)m[x]=r1(v)});editDay(date,o=>{if(Object.keys(m).length)o.m=m;else delete o.m})}
+    else if(k==='own'){const c=num(val('fo-k'),-1);if(!(c>=0&&c<=950)){toast('Bitte die Kalorien pro 100 g eintragen (0 bis 950).',true);return}settings.nut=cleanNut(Object.assign({},own(),{[nutNorm(sh.n)]:[c,nv('fo-p',0,100),nv('fo-c',0,100),nv('fo-f',0,100),nv('fo-g',0,5000)]}));saveC()}
+    else if(k==='profile'){
+      const p=formProf(),w=nv('fp-w',30,350);
+      if(!p.man&&!calc(p,w)){toast('Bitte Geburtsjahr, Größe und Gewicht prüfen.',true);return}
+      const extra={water:Math.round(nv('fp-water',.5,8)*1000)||2000,move:Math.round(nv('fp-move',10,3000))||150,colaMl:Math.round(nv('fp-cola',1,10000)),colaZero:val('fp-zero')==='1'};
+      const old=curW();edit('profile',o=>Object.assign(o,p,extra));
+      if(w&&w!==old)editDay(today(),o=>{o.w=r1(w)});
+    }
+    closeSheet();render();toast('Gespeichert',true);
+  }
+  function input(t){
+    if(t.id==='fit-q'){q=t.value;$('fit-l').innerHTML=foodList()}
+    else if(t.id==='fit-a'||t.id==='fit-u'){if(t.id==='fit-a')sh.a=t.value;else{const o=sh.u;sh.u=t.value;if((sh.u==='g'||sh.u==='ml')!==(o==='g'||o==='ml')){sh.a=sh.u==='g'||sh.u==='ml'?100:1;$('fit-a').value=sh.a}}$('fit-sum').textContent=amtTxt()}
+    else if(t.id==='fit-n'&&sh.k==='move')sh.t=t.value;
+    else if(/^fp-/.test(t.id))calcView();
+  }
+  function hover(e){
+    const c=e.target.closest&&e.target.closest('.fchart');if(!c)return;
+    const svg=c.querySelector('svg'),b=svg.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*340,l=JSON.parse(c.dataset.chart);
+    const p=l.reduce((a,z)=>Math.abs(z[0]-x)<Math.abs(a[0]-x)?z:a),h=svg.querySelector('.xh');
+    h.setAttribute('x1',p[0]);h.setAttribute('x2',p[0]);h.setAttribute('visibility','visible');
+    c.querySelector('.fcap').textContent=`${p[2]}: Trend ${p[3]} kg, gewogen ${p[4]} kg`;
+  }
+  return{render:renderFit,click,submit,input,hover,sync,moreHTML,nutCard,kcalTxt,exportData,importData,calc};
+})();
