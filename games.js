@@ -171,11 +171,12 @@ const Games=(()=>{
   const dayOpen=()=>!wdone(wrec());
   function tiles(){
     const w=wrec(),s=scur(),k=num(rec('game:rechnen').b),z=num(rec('game:zeit').b);
-    return [['gwort','Worträtsel',wdone(w)?(w.g.includes(w.w)?`Heute in ${w.g.length} gelöst`:'Morgen neues Wort'):w.g.length?`${w.g.length} von 6 Versuchen`:'Wort des Tages'],
-      ['gsudo','Sudoku',s&&s.v!==s.s?`Weiter, noch ${s.v.split('0').length-1} Felder`:'Leicht bis schwer'],
-      ['grech','Kopfrechnen',k?'Bestwert '+k:'60 Sekunden'],
-      ['gzeit','Zeitstrahl',z?'Beste Serie '+z:'Was war zuerst?']]
-      .map(([a,n,t])=>F('gopen|'+a,`<b>${n}</b><small>${t}</small>`,'lqc')).join('');
+    const run=s&&s.v!==s.s,wd=wdone(w);
+    return [['gwort','abc','Worträtsel',wd?(w.g.includes(w.w)?`Heute in ${w.g.length} gelöst`:'Morgen neues Wort'):w.g.length?`${w.g.length} von 6 Versuchen`:'Wort des Tages',wd?'Ansehen':w.g.length?'Weiter':'Spielen'],
+      ['gsudo','grid','Sudoku',run?`Noch ${s.v.split('0').length-1} Felder`:'Leicht bis schwer',run?'Weiter':'Spielen'],
+      ['grech','clock','Kopfrechnen',k?'Bestwert '+k:'60 Sekunden Zeit','Spielen'],
+      ['gzeit','line','Zeitstrahl',z?'Beste Serie '+z:'Was war zuerst?','Spielen']]
+      .map(([a,i,n,t,b])=>`<div class="ask slim"><span class="ni">${ic(i,22,1.8)}</span><div><h2>${n}</h2><p>${t}</p></div>${F('gopen|'+a,b,'abtn main',`aria-label="${n}: ${b}"`)}</div>`).join('');
   }
   const B={gwort:wbody,gsudo:sbody,grech:kbody,gzeit:zbody};
   const body=k=>B[k]?B[k]():'';
