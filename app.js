@@ -21,6 +21,7 @@ up:'<path d="M12 16V4M7 8l5-5 5 5M4 20h16"/>',
 copy:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>',
 trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
 x:'<path d="M6 6l12 12M18 6L6 18"/>',
+game:'<path d="M7.5 7h9a5 5 0 014.9 4l.9 4.6a2.6 2.6 0 01-4.6 2L16 15H8l-1.7 2.6a2.6 2.6 0 01-4.6-2L2.6 11a5 5 0 014.9-4z"/><path d="M8.5 9.5v3M7 11h3M15 11h.01M17.5 11h.01"/>',
 dumb:'<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>',
 clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
 edit:'<path d="M4 20l1-4.5L16 4.5a2 2 0 013 0l.5.5a2 2 0 010 3L8.5 19z"/>',
@@ -266,7 +267,7 @@ function render(){
   $('view').className='wrap'+(view==='shop'&&shopMode==='store'?' store':'');document.body.classList.toggle('intrain',view==='train');
   wakeLock(needLock());
   const f=fabInfo();$('fab').hidden=!f;if(f){$('fab').innerHTML=ic('plus',28,2.2);$('fab').setAttribute('aria-label',f[1])}
-  ({meals:renderMeals,recipes:renderRecipes,rcol:renderCollection,recipe:renderRecipe,cook:renderCook,shop:renderShop,fit:Fit.render,train:Train.renderRun,more:renderMore})[view]();
+  ({meals:renderMeals,recipes:renderRecipes,rcol:renderCollection,recipe:renderRecipe,cook:renderCook,shop:renderShop,fit:Fit.render,train:Train.renderRun,games:Learn.page,more:renderMore})[view]();
   const g=typeof Sync!=='undefined'?Sync.guard():null;
   let top='';
   if(storeFail)top+=`<div class="card warnbox"><b>Speicher voll: Änderungen werden nicht gespeichert</b><p>Der Speicher dieses Handys für die App ist voll. Lade jetzt unter „Mehr“ eine Sicherung herunter und verkleinere die Fotos. Der Abgleich ist angehalten, damit nichts verloren geht.</p><button class="btn main" data-go="more">Zu „Mehr“</button></div>`;
@@ -316,7 +317,7 @@ function renderMore(){
   const lastTxt=l?'Letzte Sicherung: '+new Date(l).toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'}):'Noch keine Sicherung gemacht';
   const wd=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
   const sel=k=>`<select id="set-${k}" data-set="${k}">${wd.map((n,i)=>`<option value="${i}" ${settings[k]===i?'selected':''}>${n}</option>`).join('')}</select>`;
-  let h=Fit.moreHTML()+`<div class="sec"><h2>Wochenrhythmus</h2></div><div class="card"><div class="setrow"><label for="set-planDay">Ich plane die nächste Woche ab</label>${sel('planDay')}</div><div class="setrow"><label for="set-shopDay">Mein Einkaufstag</label>${sel('shopDay')}</div><p class="hint" style="margin:10px 0 0">Ab dem Planungstag fragt die Startseite nach der nächsten Woche. Am Einkaufstag erinnert sie dich ans Einkaufen.</p></div>`;
+  let h=Learn.moreRow()+Fit.moreHTML()+`<div class="sec"><h2>Wochenrhythmus</h2></div><div class="card"><div class="setrow"><label for="set-planDay">Ich plane die nächste Woche ab</label>${sel('planDay')}</div><div class="setrow"><label for="set-shopDay">Mein Einkaufstag</label>${sel('shopDay')}</div><p class="hint" style="margin:10px 0 0">Ab dem Planungstag fragt die Startseite nach der nächsten Woche. Am Einkaufstag erinnert sie dich ans Einkaufen.</p></div>`;
   h+=`<div class="sec" style="margin-top:6px"><h2>Gemeinsame Sicht</h2></div><div class="card">`;
   if(Sync.loggedIn())h+=`<div class="bk"><span class="bki">${ic('shield',24)}</span><div><b>Angemeldet als ${esc(Sync.mail()||'Benutzer')}</b><div class="meta" style="font-size:13px;margin-top:2px">${esc(Sync.status())}. Rezepte, Essensplan und Einkaufsliste seht ihr gemeinsam. Deine Fitnessdaten siehst nur du.</div></div></div><button class="btn" data-sysync="1">Jetzt abgleichen</button><button class="btn" data-sylogout="1">Abmelden</button>`;
   else h+=`<p class="hint" style="margin:0 0 8px">Melde dich mit deiner eigenen E-Mail an. Danach seht ihr dieselben Rezepte, Pläne und Einkaufslisten. Deine Fitnessdaten bleiben privat. Ohne Anmeldung bleibt alles nur auf diesem Handy.</p><form id="syform" autocomplete="on"><input id="sy-mail" type="email" placeholder="E-Mail" autocomplete="username" aria-label="E-Mail"><input id="sy-pw" type="password" placeholder="Passwort" autocomplete="current-password" aria-label="Passwort" style="margin-top:8px"><button type="submit" class="btn main" style="margin-top:10px">Anmelden</button></form><p class="hint" id="sy-msg" style="margin:8px 0 0">${esc(Sync.err())}</p>`;
@@ -344,7 +345,7 @@ function renderMore(){
   if(backupText)h+=`<textarea id="btext" readonly aria-label="Sicherung als Text">${esc(backupText)}</textarea>`;
   h+=`</div>`;
   if(hasLegacy())h+=`<div class="sec"><h2>Ausgeblendet</h2></div><div class="card"><p class="hint" style="margin:0">Aufgaben, Gewohnheiten, Notizen, Projekte und Rückblicke sind ausgeblendet. Deine früheren Einträge bleiben erhalten und stecken in jeder Sicherung.</p></div>`;
-  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 55</p>`;
+  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 56</p>`;
   $('view').innerHTML=h;
 }
 
@@ -1018,7 +1019,7 @@ document.addEventListener('click',e=>{
   // Navigation
   if(D.nav){go(D.nav);return}
   if(D.go){go(D.go);return}
-  if(D.back){if(view==='train')go('fit');else if(view==='cook')go(cookFrom==='recipe'?'recipe':'meals');else if(view==='recipe')go('rcol');else go('recipes');return}
+  if(D.back){if(view==='train')go('fit');else if(view==='games')go(Learn.from());else if(view==='cook')go(cookFrom==='recipe'?'recipe':'meals');else if(view==='recipe')go('rcol');else go('recipes');return}
   if(D.rcol){recCol=D.rcol;recGang='';filtOpen=false;sugEdit=false;go('rcol');return}
   if(D.sugb){const b=books.find(q=>String(q.id)===D.sugb);if(b){if(b.nosug)delete b.nosug;else b.nosug=true;saveB();render()}return}
   if(D.sugr){const r=recOf(+D.sugr);if(r){toggleSug(r);render()}return}
