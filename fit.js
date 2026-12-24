@@ -86,7 +86,7 @@ const Fit=(()=>{
       state='ok';
     }catch(e){state=e.message==='http 404'?'setup':e.message==='auth'?'auth':'offline'}
     finally{syncing=false}
-    if(ok()&&(changed||before!==state)&&typeof view!=='undefined'&&(view==='fit'||view==='more')&&Sync.viewSafe())render();
+    if(ok()&&(changed||before!==state)&&typeof view!=='undefined'&&(view==='fit'||view==='more'||view==='games')&&Sync.viewSafe())render();
     if(ok()&&state==='ok'&&Object.keys(mine.dirty).length)touch();
   }
   const statusTxt=()=>!Sync.loggedIn()?'Nur auf diesem Handy gespeichert. Melde dich unter „Mehr“ an, dann liegen die Daten auch in deinem Konto.'
@@ -312,7 +312,7 @@ const Fit=(()=>{
 
   /* ---------- Fenster ---------- */
   let sh={},q='';
-  const TITLE={mix:'Mahlzeit',food:'Essen eintragen',amount:'Wie viel?',free:'Kalorien eintragen',entry:'Eintrag ändern',move:'Aktivität eintragen',body:'Körpermaße',profile:'Mein Kalorienbedarf',nut:'Nährwerte',own:'Nährwert ergänzen',learn:'Kurz Zeit?'};
+  const TITLE={mix:'Mahlzeit',food:'Essen eintragen',amount:'Wie viel?',free:'Kalorien eintragen',entry:'Eintrag ändern',move:'Aktivität eintragen',body:'Körpermaße',profile:'Mein Kalorienbedarf',nut:'Nährwerte',own:'Nährwert ergänzen',learn:'Wissensrunde'};
   function open(k,x){sh=Object.assign({k},x);if(k==='food')q='';openSheet('fit');$('sh-title').textContent=TITLE[k]||Train.TITLE[k];body();const p=document.querySelector('#sheet .panel');if(p)p.scrollTop=0}
   const inp=(id,l,v,ph='',x='')=>`<div class="lbl">${l}</div><input id="${id}" type="text" inputmode="decimal" autocomplete="off" value="${v===undefined||v===null||v===0?'':esc(typeof v==='number'?String(v).replace('.',','):v)}" placeholder="${ph}" aria-label="${l}" ${x}>`;
   const opts=(l,v)=>l.map(([k,n])=>`<option value="${k}" ${String(k)===String(v)?'selected':''}>${n}</option>`).join('');
@@ -486,5 +486,5 @@ const Fit=(()=>{
   }
   const core={query:()=>q,goal,sum,addEat,snz:(k,v)=>{const s=st();if(v){s.snz=Object.assign({},s.snz,{[k]:v});persist()}return(s.snz||{})[k]},prof,num,r1,de,clamp,who,rec,day,edit,editDay,list,dates,F,bar,opts,inp,val,nv,okBtn,waterGoal,open,body,render:()=>render(),sheet:()=>sh,date:()=>date||today(),
     title:k=>{$('sh-title').textContent=TITLE[k]||Train.TITLE[k]},show:(s,d)=>{seg=s;if(d)date=d;go('fit')}};
-  return{core,images,closed:()=>{const s=sh;sh={};Train.closed(s)},render:renderFit,click,submit,input,hover,sync,moreHTML,nutCard,kcalTxt,exportData,importData,calc};
+  return{core,images,closed:()=>{const s=sh;sh={};Train.closed(s);if(s.k==='learn')Learn.closed()},render:renderFit,click,submit,input,hover,sync,moreHTML,nutCard,kcalTxt,exportData,importData,calc};
 })();

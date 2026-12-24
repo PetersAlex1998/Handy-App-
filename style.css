@@ -614,7 +614,7 @@ details.tbl td{padding:7px 4px;border-bottom:1px solid var(--line);font-variant-
 .mxb{flex:none;width:44px;height:44px;border:0;border-radius:14px;background:var(--soft);color:var(--text);font-size:20px;font-weight:600}
 .mxq{flex:1;text-align:center}
 .panel textarea#mx-add{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;resize:vertical}
-/* Wissensrunde „Kurz Zeit?“ */
+/* Wissensrunde im Gamecenter */
 .lqrow{display:flex;align-items:center;width:100%;text-align:left;gap:10px;margin-top:8px;padding:10px 16px;min-height:52px;border:1px solid var(--line);border-radius:14px;background:none;color:var(--text)}
 .lqrow span{flex:1;font-weight:500}.lqrow small{display:block;font-weight:400;font-size:13px;color:var(--muted)}.lqrow i{display:flex}
 .lqt{display:flex;flex-wrap:wrap;gap:8px}.lqt .chip{min-height:44px;line-height:1.25}.lqt small{display:block;font-size:11px;opacity:.8}
@@ -629,3 +629,9 @@ details.tbl td{padding:7px 4px;border-bottom:1px solid var(--line);font-variant-
 .lqh{display:block;margin:6px auto 0;padding:12px;font-size:13.5px;color:var(--muted)}
 .lqe{text-align:center;padding:10px 0 6px}.lqe b{font-size:34px;font-family:var(--head)}.lqe p{margin:4px 0 0;color:var(--msoft)}
 .lqm{padding:10px 0;border-bottom:1px solid var(--line)}.lqm span{display:block;font-size:14px;color:var(--msoft)}
+.lqrow.big{background:var(--card);box-shadow:var(--shadow);border-color:transparent;border-radius:20px;padding:14px 16px;margin:12px 0 6px}
+.lqrow em{width:40px;height:40px;border-radius:14px;background:var(--soft);display:grid;place-items:center;flex:none}
+.lqg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lqc{text-align:left;border:0;background:var(--card);box-shadow:var(--shadow);border-radius:16px;padding:12px 14px;min-height:64px;color:var(--text);min-width:0}
+.lqc b{display:block;font-weight:600;font-size:15px;overflow-wrap:anywhere;hyphens:auto}.lqc small{font-size:12.5px;color:var(--muted)}
+.lqc:last-child:nth-child(odd){grid-column:1/-1}

@@ -1,5 +1,5 @@
 'use strict';
-/* Fragen für „Kurz Zeit?“ (reine Daten). Zeile: Frage|Richtig|Falsch|Falsch|Falsch|Erklärung
+/* Fragen für das Gamecenter (reine Daten). Zeile: Frage|Richtig|Falsch|Falsch|Falsch|Erklärung
    Keine Fragen, deren Antwort sich laufend ändert (Amtsinhaber, Rekorde, Einwohnerzahlen). */
 const QUIZ={
 ge:`In welchem Jahr fiel die Berliner Mauer?|1989|1987|1990|1991|Am 9. November 1989. Die Wiedervereinigung folgte am 3. Oktober 1990.

@@ -1,5 +1,5 @@
 'use strict';
-/* „Kurz Zeit?“: Wissensrunde mit sieben Fragen im Fenster des Reiters „Fit“, mit klarem Ende.
+/* Gamecenter (Unterseite von „Mehr“) mit der Wissensrunde: sieben Fragen in einem Fenster, mit klarem Ende.
    Speichert privat über Fit.core: learn = {off, hide, r:{Datum:Runden}}, learn:<Thema> = {q:{Frage:[Stufe,fällig]}, l:Schwierigkeit, s:Serie, a:richtig, n:beantwortet}.
    Falsches kommt am nächsten Tag wieder, Richtiges in immer größeren Abständen. */
 const Learn=(()=>{
@@ -73,15 +73,15 @@ const Learn=(()=>{
     if(t==='co')return calc(t);
     return l.sort((a,b)=>o[a.id][1]<o[b.id][1]?-1:1)[0]||null;
   }
-  function start(){
-    const a=active(),used=new Set(),l=[];let order=[];
+  function start(only){
+    const a=NAME[only]?[only]:active(),used=new Set(),l=[];let order=[];
     for(let g=0;l.length<N&&g<60;g++){
       if(!order.length)order=mix(a);
       const q=choose(order.pop(),used);if(!q||(!q.id&&l.some(x=>x.q===q.q)))continue;
       if(q.id)used.add(q.id);
       l.push(Object.assign({},q,{o:mix([q.a].concat(q.pool?mix(q.pool).slice(0,3):q.w))}));
     }
-    R={l,i:0,sel:null,res:[]};C.body();top();
+    if($('sheet').hidden)C.open('learn');R={l,i:0,sel:null,res:[],only};C.body();C.title('learn');top();
   }
   function answer(k){
     if(!R||R.sel!==null)return;const q=R.l[R.i],ok=q.o[k]===q.a;if(q.o[k]===undefined)return;
@@ -98,21 +98,27 @@ const Learn=(()=>{
 
   /* ---------- Anzeige ---------- */
   const rounds=n=>{const r=rec('learn').r||{};let s=0;for(let i=0;i<n;i++)s+=num(r[addDays(today(),-i)]);return s};
-  function homeHTML(){
-    const a=active(),td=today(),due=a.reduce((n,t)=>{const o=rec('learn:'+t).q||{},ids=new Set((POOL[t]||[]).map(q=>q.id));return n+Object.keys(o).filter(k=>ids.has(k)&&!(rec('learn').hide||[]).includes(k)&&o[k][1]<=td).length},0),w=rounds(14);
-    return `<p class="hint" style="margin:0">Sieben Fragen, etwa zwei Minuten. Danach ist Schluss.</p>${F('lqgo','Runde starten','btn main')}
-      ${due?`<p class="hint" style="margin:10px 0 0">${due===1?'Eine Frage kommt':due+' Fragen kommen'} zur Wiederholung dran.</p>`:''}
-      <div class="lbl">Deine Themen</div><div class="lqt">${TOP.map(([k,n])=>{const on=a.includes(k),o=rec('learn:'+k);return F('lqt|'+k,`${n}${num(o.n)>=5?`<small>${Math.round(num(o.a)/num(o.n)*100)} % richtig</small>`:''}`,'chip'+(on?' on':''),`aria-pressed="${on}"`)}).join('')}</div>
-      <p class="hint" style="margin:12px 0 0">${w?`In den letzten 14 Tagen: ${w===1?'eine Runde':w+' Runden'}. `:''}Deine Ergebnisse siehst nur du.</p>`;
+  const dueN=a=>{const td=today(),hid=rec('learn').hide||[];return a.reduce((n,t)=>{const o=rec('learn:'+t).q||{},ids=new Set((POOL[t]||[]).map(q=>q.id));return n+Object.keys(o).filter(k=>ids.has(k)&&!hid.includes(k)&&o[k][1]<=td).length},0)};
+  const topicsHTML=()=>{const a=active();return `<p class="hint" style="margin:0 0 12px">Diese Themen kommen in der gemischten Runde vor.</p><div class="lqt">${TOP.map(([k,n])=>{const on=a.includes(k);return F('lqt|'+k,n,'chip'+(on?' on':''),`aria-pressed="${on}"`)}).join('')}</div>${F('lqend','Fertig','btn main')}`};
+  const roundsTxt=n=>n===1?'eine Runde':n+' Runden';
+  /* Gamecenter: Unterseite von „Mehr“. Weitere Spiele kommen als eigene Karte dazu. */
+  let from='more';
+  function page(){
+    const h1=rounds(1),w=rounds(14),due=dueN(active());
+    setTop('Gamecenter',h1?`Heute ${roundsTxt(h1)} gespielt`:'Heute noch nicht gespielt',{back:from==='fit'?'Heute':'Mehr'});
+    $('view').innerHTML=`<div class="ask"><div class="ah"><span class="ni">${ic('game',22,1.8)}</span><h2>Wissensrunde</h2></div><p>Sieben Fragen quer durch deine Themen, etwa zwei Minuten.${due?` ${due===1?'Eine Frage kommt':due+' Fragen kommen'} zur Wiederholung dran.`:''}</p><div class="ab">${F('lqgo|','Runde starten','abtn main')}${F('lqtop','Themen wählen','abtn')}</div></div>
+      <div class="sec"><h2>Nur ein Thema</h2></div><div class="lqg">${TOP.map(([k,n])=>{const o=rec('learn:'+k);return F('lqgo|'+k,`<b>${n}</b><small>${num(o.n)>=5?Math.round(num(o.a)/num(o.n)*100)+' % richtig':k==='ma'?'Kopfrechnen':k==='co'?'Fachfragen und Rechnen':'Sieben Fragen'}</small>`,'lqc')}).join('')}</div>
+      <p class="hint" style="margin:18px 2px 0;text-align:center">${w?`In den letzten 14 Tagen: ${roundsTxt(w)}. `:''}Deine Ergebnisse siehst nur du.</p>`;
   }
+  const moreRow=()=>{const n=rounds(1);return F('lqpage|more',`<em>${ic('game',22,1.8)}</em><span>Gamecenter<small>${n?`Heute ${roundsTxt(n)} gespielt`:'Kurze Spiele für zwischendurch'}</small></span><i>${ic('chevR',18,2)}</i>`,'lqrow big')};
   function body(k){
     if(k!=='learn')return '';
-    if(!R)return homeHTML();
+    if(!R)return topicsHTML();
     if(R.i>=R.l.length){
       const ok=R.res.filter(Boolean).length,bad=R.l.filter((q,i)=>!R.res[i]);
       return `<div class="lqe"><b>${ok} von ${R.l.length}</b><p>${ok===R.l.length?'Alles richtig.':ok>=5?'Starke Runde.':ok>=3?'Solide. Der Rest bleibt mit der Zeit hängen.':'Schwere Runde. Genau daraus lernst du am meisten.'}</p></div>
         ${bad.length?`<div class="lbl">Zum Merken</div>`+bad.map(q=>`<div class="lqm"><span>${esc(q.q)}</span><b>${esc(q.a)}</b></div>`).join(''):''}
-        ${F('lqend','Fertig','btn main')}${F('lqgo','Noch eine Runde','btn')}`;
+        ${F('lqend','Fertig','btn main')}${F('lqgo|'+(R.only||''),'Noch eine Runde','btn')}`;
     }
     const q=R.l[R.i],s=R.sel,done=s!==null,ok=done&&R.res[R.i];
     return `<div class="lqb" role="img" aria-label="Frage ${R.i+1} von ${R.l.length}">${R.l.map((_,i)=>`<i class="${i<R.res.length?R.res[i]?'r':'f':i===R.i?'n':''}"></i>`).join('')}</div>
@@ -120,19 +126,20 @@ const Learn=(()=>{
       <div class="lqa">${q.o.map((x,i)=>{const r=x===q.a,c=!done?'':r?' r':i===s?' f':' x';return F('lqa|'+i,`<span>${esc(x)}</span>${done&&(r||i===s)?ic(r?'check':'x',20,2.4):''}`,'lqo'+c,done?`aria-disabled="true"${r?' aria-label="Richtig: '+esc(x)+'"':i===s?' aria-label="Falsch: '+esc(x)+'"':''}`:'')}).join('')}</div>
       ${done?`<div class="lqx" role="status"><b>${ok?'Richtig':'Leider falsch'}</b><p>${esc(q.e)}</p></div><div id="lq-next">${F('lqn',R.i+1<R.l.length?'Weiter':'Ergebnis zeigen','btn main')}</div>${q.id?F('lqh','Diese Frage nicht mehr zeigen','link lqh'):''}`:''}`;
   }
-  const row=()=>F('open|learn',`<span>Kurz Zeit?<small>Zwei Minuten Wissen</small></span><i>${ic('chevR',18,2)}</i>`,'lqrow');
+  const row=()=>{const n=rounds(1);return F('lqpage|fit',`<span>${n?'Heute schon gespielt':'Heute schon gespielt?'}<small>${n?roundsTxt(n).replace('eine','Eine')+', zum Gamecenter':'Zwei Minuten im Gamecenter'}</small></span><i>${ic(n?'check':'chevR',18,2)}</i>`,'lqrow')};
   function click(a,v){
-    if(a==='open'&&v==='learn'){R=null;return false}
     const next=()=>{R.i++;R.sel=null;C.body();top()};
     const A={
-      lqgo:start,
+      lqgo:()=>start(v),
+      lqpage:()=>{from=v;go('games')},
+      lqtop:()=>{R=null;C.open('learn');$('sh-title').textContent='Themen'},
       lqt:()=>{const on=active();if(on.length===1&&on[0]===v){toast('Mindestens ein Thema bleibt an.',true);return}edit('learn',o=>{o.off=TOP.map(x=>x[0]).filter(k=>k===v?on.includes(k):!on.includes(k))});C.body()},
       lqa:()=>answer(+v),
       lqn:()=>{if(R&&R.sel!==null)next()},
       lqh:()=>{if(!R||R.sel===null)return;const id=R.l[R.i].id;edit('learn',o=>{o.hide=(o.hide||[]).filter(x=>x!==id).concat(id)});next();toast('Frage ausgeblendet',true)},
-      lqend:()=>{closeSheet();render()}
+      lqend:()=>closeSheet()
     };
     if(!A[a])return false;A[a]();return true;
   }
-  return{click,body,row,_:{POOL,MA,CO,TOP}};
+  return{click,body,row,page,moreRow,from:()=>from,closed:()=>{R=null;if(view==='games')render()},_:{POOL,MA,CO,TOP}};
 })();
