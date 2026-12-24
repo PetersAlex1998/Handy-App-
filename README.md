@@ -3,7 +3,7 @@
 Persönliche Handy-App (PWA) nur für das Thema Ernährung: Wochenplan, Rezepte, Einkaufsliste (unbedingt kaufen / wahrscheinlich vorrätig, gleiche Zutaten werden zusammengerechnet) und Einkaufsmodus im Laden.
 
 ## Dateien
-- `index.html` – Gerüst, `style.css` – Design, `app.js` – Logik, `nutrition.js` – Nährwerte (Richtwerte) und Zuordnung der Zutaten, `fit.js` – Reiter „Fit“ (persönlich), `train.js` – Trainingsplan, geführtes Training, Gewohnheiten und Serien, `workout.js` – Übungssammlung mit gezeichneten Figuren, `sync.js` – Abgleich, `catalog.js` – Zutatenkatalog und Rezeptvorlagen
+- `index.html` – Gerüst, `style.css` – Design, `app.js` – Logik, `nutrition.js` – Nährwerte (Richtwerte) und Zuordnung der Zutaten, `fit.js` – Reiter „Fit“ (persönlich), `train.js` – Trainingsplan, geführtes Training, Gewohnheiten, Schwerpunkte mit Stufen, Wochenrückblick und Serien, `workout.js` – Übungssammlung mit gezeichneten Figuren, `sync.js` – Abgleich, `catalog.js` – Zutatenkatalog und Rezeptvorlagen
 - `sw.js`, `manifest.json`, `icons/` – Offline und Installation auf dem Handy
 
 ## Gemeinsame Sicht
