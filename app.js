@@ -21,6 +21,9 @@ up:'<path d="M12 16V4M7 8l5-5 5 5M4 20h16"/>',
 copy:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>',
 trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
 x:'<path d="M6 6l12 12M18 6L6 18"/>',
+abc:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 17l4-10 4 10M9.4 13.5h5.2"/>',
+grid:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>',
+line:'<path d="M6 4v16M11 6h9M11 12h9M11 18h9"/><circle cx="6" cy="6" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="6" cy="18" r="1.6"/>',
 game:'<path d="M7.5 7h9a5 5 0 014.9 4l.9 4.6a2.6 2.6 0 01-4.6 2L16 15H8l-1.7 2.6a2.6 2.6 0 01-4.6-2L2.6 11a5 5 0 014.9-4z"/><path d="M8.5 9.5v3M7 11h3M15 11h.01M17.5 11h.01"/>',
 dumb:'<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>',
 clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
@@ -345,7 +348,7 @@ function renderMore(){
   if(backupText)h+=`<textarea id="btext" readonly aria-label="Sicherung als Text">${esc(backupText)}</textarea>`;
   h+=`</div>`;
   if(hasLegacy())h+=`<div class="sec"><h2>Ausgeblendet</h2></div><div class="card"><p class="hint" style="margin:0">Aufgaben, Gewohnheiten, Notizen, Projekte und Rückblicke sind ausgeblendet. Deine früheren Einträge bleiben erhalten und stecken in jeder Sicherung.</p></div>`;
-  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 58</p>`;
+  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 59</p>`;
   $('view').innerHTML=h;
 }
 

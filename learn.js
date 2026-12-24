@@ -132,7 +132,7 @@ const Learn=(()=>{
     const h1=rounds(1),w=rounds(14),due=dueN(active());
     setTop('Gamecenter',h1?`Heute ${roundsTxt(h1)} gespielt`:'Heute noch nicht gespielt',{back:from==='fit'?'Heute':'Mehr'});
     $('view').innerHTML=`<div class="ask"><div class="ah"><span class="ni">${ic('game',22,1.8)}</span><h2>Wissensrunde</h2></div><p>Sieben Fragen quer durch deine Themen, etwa zwei Minuten.${due?` ${due===1?'Eine Frage kommt':due+' Fragen kommen'} zur Wiederholung dran.`:''}</p><div class="ab">${F('lqgo|','Runde starten','abtn main')}${F('lqtop','Themen wählen','abtn')}</div></div>
-      <div class="sec"><h2>Weitere Spiele</h2></div><div class="lqg">${Games.tiles()}</div>
+      ${Games.tiles()}
       <details class="lqd"><summary>Wissensrunde zu nur einem Thema</summary><div class="lqg">${TOP.map(([k,n])=>{const o=rec('learn:'+k);return F('lqgo|'+k,`<b>${n}</b><small>${num(o.n)>=5?Math.round(num(o.a)/num(o.n)*100)+' % richtig':k==='ma'?'Immer neue Aufgaben':de(POOL[k].length)+' Fragen'}</small>`,'lqc')}).join('')}</div></details>
       <p class="hint" style="margin:18px 2px 0;text-align:center">${w?`In den letzten 14 Tagen: ${roundsTxt(w)}. `:''}Deine Ergebnisse siehst nur du.</p>`;
   }

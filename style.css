@@ -663,3 +663,7 @@ body.lock #toast{z-index:60;bottom:auto;top:calc(var(--safe-top) + 10px)}
 @media (max-height:720px){.gw{width:min(100%,225px);gap:4px;margin-bottom:10px}.gk{height:44px}}
 @media (max-height:600px){.gw{width:185px}.gwr i{font-size:18px;border-radius:8px}.gk{height:42px}.gs{width:94%}.gsp{margin:8px 0 6px}.gsp button{height:42px}}
 @media (max-width:360px){.gst .chip{padding:6px 4px;font-size:13px}}
+/* Spielkarten: wie die Wissensrunde, nur flacher */
+.ask.slim{display:flex;align-items:center;gap:12px;padding:14px 16px;margin-top:10px}.ask.slim>div{flex:1;min-width:0}
+.ask.slim h2{font-size:17px;word-break:normal;overflow-wrap:anywhere}.ask.slim p{margin:1px 0 0;font-size:13.5px;line-height:1.35}.ask.slim .abtn{width:auto;flex:none;min-width:98px;min-height:44px;padding:8px 14px;font-size:15px;border-radius:14px}
+@media (max-width:350px){.ask.slim{gap:10px;padding:12px}.ask.slim .abtn{min-width:78px;padding:8px 10px}}
