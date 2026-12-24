@@ -512,3 +512,5 @@ details.tbl td{padding:7px 4px;border-bottom:1px solid var(--line);font-variant-
 .intrain .rbig{position:sticky;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:6;box-shadow:0 0 0 6px var(--bg)}
 .holdb{position:sticky}
 .holdb .frow2{margin-top:8px}
+.dish .dslot{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;opacity:.85}
+.dlinks,.wsb,.wsh{flex-wrap:wrap}
