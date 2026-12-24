@@ -336,7 +336,7 @@ function renderMore(){
   if(backupText)h+=`<textarea id="btext" readonly aria-label="Sicherung als Text">${esc(backupText)}</textarea>`;
   h+=`</div>`;
   if(hasLegacy())h+=`<div class="sec"><h2>Ausgeblendet</h2></div><div class="card"><p class="hint" style="margin:0">Aufgaben, Gewohnheiten, Notizen, Projekte und Rückblicke sind ausgeblendet. Deine früheren Einträge bleiben erhalten und stecken in jeder Sicherung.</p></div>`;
-  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 43</p>`;
+  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 44</p>`;
   $('view').innerHTML=h;
 }
 
@@ -613,29 +613,32 @@ function sugEmpty(){
   const wm=meals.filter(m=>m.date>=mon&&m.date<=addDays(mon,6));
   return days.filter(d=>!wm.some(m=>m.date===d&&m.slot==='A'));
 }
-let sugN=1,sugCu=new Set(),sugMin=0;
+let sugN=1,sugCu=new Set(),sugMin=0,sugMain=true;
+const sugPool=(cus,minR,main)=>recipes.filter(r=>(!main||r.course==='Hauptspeise')&&(!cus||!cus.size||cus.has(r.cuisine))&&(!minR||(rateOk(r)&&r.rating>=minR)));
 function openSuggest(){
   if(!recipes.length){toast('Lege zuerst Rezepte an, dann kann ich etwas vorschlagen.',true);return}
   if(!sugEmpty().length){toast('Alle Abende sind schon geplant.',true);return}
-  sugN=sugEmpty().length;sugCu=new Set();sugMin=0;openSheet('sug');
+  sugN=sugEmpty().length;sugCu=new Set();sugMin=0;sugMain=true;openSheet('sug');
 }
 function renderSug(){
   const max=sugEmpty().length,cus=[...new Set(recipes.map(r=>r.cuisine).filter(Boolean))];
   sugN=Math.max(1,Math.min(max,sugN));
-  const pool=recipes.filter(r=>(!sugCu.size||sugCu.has(r.cuisine))&&(!sugMin||(rateOk(r)&&r.rating>=sugMin)));
+  const pool=sugPool(sugCu,sugMin,sugMain),noCo=recipes.filter(r=>!r.course).length;
   let h=`<div class="lbl" style="margin-top:4px">Wie viele Abendessen?</div><div class="stepper" style="margin:0"><button type="button" data-sugn="-1" aria-label="Weniger">${ic('chevL',20,2)}</button><b>${sugN} ${sugN===1?'Vorschlag':'Vorschläge'}</b><button type="button" data-sugn="1" aria-label="Mehr">${ic('chevR',20,2)}</button></div><p class="hint" style="text-align:center;margin:4px 0 0">${max} ${max===1?'Abend ist':'Abende sind'} noch frei</p>`;
-  if(cus.length)h+=`<div class="lbl">Besondere Vorlieben (optional)</div><div class="mpick" style="margin-top:0">${cus.map(c=>`<button type="button" class="chip ${sugCu.has(c)?'on':''}" data-sugcu="${esc(c)}">${esc(c)}</button>`).join('')}</div><p class="hint" style="margin:8px 0 0">${sugCu.size?pool.length+' passende '+(pool.length===1?'Rezept':'Rezepte'):'Nichts gewählt: Ich wähle zufällig aus allen Rezepten.'}</p>`;
+  h+=`<div class="lbl">Speisenart</div><div class="mpick" style="margin-top:0">${[[1,'Nur Hauptgerichte'],[0,'Alle Rezepte']].map(([v,n])=>`<button type="button" class="chip ${sugMain===!!v?'on':''}" aria-pressed="${sugMain===!!v}" data-sugmain="${v}">${n}</button>`).join('')}</div>${sugMain?`<p class="hint" style="margin:8px 0 0">${recCount(recipes.filter(r=>r.course==='Hauptspeise').length)} als Hauptspeise eingetragen${noCo?'. '+recCount(noCo)+' ohne Angabe beim Gang '+(noCo===1?'wird':'werden')+' übersprungen':''}.</p>`:''}`;
+  if(cus.length)h+=`<div class="lbl">Besondere Vorlieben (optional)</div><div class="mpick" style="margin-top:0">${cus.map(c=>`<button type="button" class="chip ${sugCu.has(c)?'on':''}" data-sugcu="${esc(c)}">${esc(c)}</button>`).join('')}</div><p class="hint" style="margin:8px 0 0">${sugCu.size?pool.length+' passende '+(pool.length===1?'Rezept':'Rezepte'):'Nichts gewählt: Alle Küchen kommen infrage.'}</p>`;
   else h+=`<p class="hint" style="margin-top:12px">Ich wähle zufällig aus deinen Rezepten. Mit einer Küche pro Rezept kannst du Vorlieben wählen.</p>`;
-  if(recipes.some(rateOk))h+=`<div class="lbl">Mindestbewertung (optional)</div><div class="mpick" style="margin-top:0">${[0,6,7,8,9].map(n=>`<button type="button" class="chip ${sugMin===n?'on':''}" data-sugmin="${n}">${n?'ab '+n:'Egal'}</button>`).join('')}</div><p class="hint" style="margin:8px 0 0">${sugMin||sugCu.size?pool.length+' passende '+(pool.length===1?'Rezept':'Rezepte')+(sugMin?'. Nicht bewertete Rezepte werden dann übersprungen.':''):'Alle Rezepte kommen infrage.'}</p>`;
-  h+=`<div class="acts"><button type="submit" class="ok">${ic('plate',18,2)} Vorschlagen</button></div>`;
+  if(recipes.some(rateOk))h+=`<div class="lbl">Mindestbewertung (optional)</div><div class="mpick" style="margin-top:0">${[0,6,7,8,9].map(n=>`<button type="button" class="chip ${sugMin===n?'on':''}" data-sugmin="${n}">${n?'ab '+n:'Egal'}</button>`).join('')}</div><p class="hint" style="margin:8px 0 0">${sugMin||sugCu.size?pool.length+' passende '+(pool.length===1?'Rezept':'Rezepte')+(sugMin?'. Nicht bewertete Rezepte werden dann übersprungen.':''):'Auch nicht bewertete Rezepte kommen infrage.'}</p>`;
+  if(!pool.length)h+=`<p class="hint" style="margin:14px 0 0"><b>Dazu passt gerade kein Rezept.</b> Ändere die Auswahl oben.</p>`;
+  h+=`<div class="acts"><button type="submit" class="ok" ${pool.length?'':'disabled'}>${ic('plate',18,2)} Vorschlagen</button></div>`;
   $('sug-body').innerHTML=h;
 }
-function suggestWeek(n,cus,minR){
+function suggestWeek(n,cus,minR,main){
   const empty=sugEmpty();
   if(!recipes.length||!empty.length){toast('Es gibt nichts zu füllen.',true);return}
   const wm=meals.filter(m=>m.date>=mealFrom()&&m.date<=addDays(mealFrom(),6));
   const used=new Set(wm.filter(m=>m.rid).map(m=>m.rid));
-  const base=recipes.filter(r=>(!cus||!cus.size||cus.has(r.cuisine))&&(!minR||(rateOk(r)&&r.rating>=minR)));
+  const base=sugPool(cus,minR,main);
   if(!base.length){toast('Dazu gibt es noch keine Rezepte.',true);return}
   const shuffle=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
   const pool=shuffle(base.filter(r=>!used.has(r.id))),spare=shuffle(base);
@@ -677,7 +680,8 @@ function renderShop(){
   const store=shopMode==='store';
   setTop('Einkauf',store?(done.length+' von '+(must.length+done.length)+' im Wagen'):must.length+' zu kaufen'+(pan.length?' · '+pan.length+' prüfen':''));
   const seg=`<div class="seg">${[['plan','Planen'],['store','Im Laden']].map(([k,n])=>`<button data-shmode="${k}" class="${shopMode===k?'on':''}">${n}</button>`).join('')}</div>`;
-  let h=seg;
+  // Abgehaktes gleich oben löschen, ohne bis ans Ende der Liste zu scrollen
+  let h=seg+(done.length?`<button class="btn" data-sclear="1" style="margin:0 0 10px">${ic('trash',18,2)} ${done.length} ${done.length===1?'abgehakten Artikel':'abgehakte Artikel'} löschen</button>`:'');
   const catGroups=(l)=>CATO.map(c=>{const g=l.filter(x=>catOf(x)===c).sort((a,b)=>a.name.localeCompare(b.name,'de'));return g.length?`<div class="shcat">${CATL[c]}</div>`+g.map(x=>shopRow(x,false)).join(''):''}).join('');
   if(store){
     const tot=must.length+done.length;
@@ -835,7 +839,7 @@ $('b-file').addEventListener('change',async e=>{
 });
 $('fitform').addEventListener('submit',e=>{e.preventDefault();Fit.submit()});
 $('view').addEventListener('pointermove',Fit.hover);$('view').addEventListener('pointerdown',Fit.hover);
-$('sugform').addEventListener('submit',e=>{e.preventDefault();const n=sugN,c=new Set(sugCu),mr=sugMin;closeSheet();suggestWeek(n,c,mr)});
+$('sugform').addEventListener('submit',e=>{e.preventDefault();const n=sugN,c=new Set(sugCu),mr=sugMin,mn=sugMain;closeSheet();suggestWeek(n,c,mr,mn)});
 document.addEventListener('submit',async e=>{
   if(e.target.id!=='syform')return;
   e.preventDefault();
@@ -941,6 +945,7 @@ document.addEventListener('click',e=>{
   if(D.radd){addIngFromInputs();return}
   if(D.tpl!==undefined){if(tplSel.has(D.tpl))tplSel.delete(D.tpl);else tplSel.add(D.tpl);renderTpl();return}
   if(D.tplall){const have=new Set(recipes.map(r=>r.name)),l=ALL_TPL().filter(t=>!have.has(t[0]));tplSel=tplSel.size>=l.length?new Set():new Set(l.map(t=>t[0]));renderTpl();return}
+  if(D.sugmain!==undefined){sugMain=D.sugmain==='1';renderSug();return}
   if(D.sugmin!==undefined){sugMin=+D.sugmin;renderSug();return}
   if(D.rtsave){const r=recOf(+D.rtsave);if(r&&ratingTmp!==null){r.rating=Math.round(Math.max(1,Math.min(10,ratingTmp))*10)/10;saveX();toast('Bewertung gespeichert: '+rateTxt(r.rating),true);ratingTmp=null;render()}return}
   if(D.rtclear){const r=recOf(+D.rtclear);if(r){delete r.rating;saveX();ratingTmp=null;render()}return}

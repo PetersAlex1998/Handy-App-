@@ -389,3 +389,4 @@ details.tbl td{padding:7px 4px;border-bottom:1px solid var(--line);font-variant-
 .fstar.on{color:var(--accent)}
 .fstar.on svg{fill:var(--soft)}
 #fit-q{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;-webkit-appearance:none;appearance:none}
+.acts button:disabled{opacity:.45}
