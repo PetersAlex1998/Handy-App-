@@ -113,7 +113,10 @@ const persN=v=>{v=parseInt(v,10);return Number.isFinite(v)?Math.max(1,Math.min(2
 const cleanCats=o=>{const r={};if(o&&typeof o==='object')Object.keys(o).slice(0,400).forEach(k=>{if(k.length<80&&/^[A-Z]$/.test(String(o[k])))r[k]=o[k]});return r};
 // Von Hand ergänzte Nährwerte pro Zutat: [kcal, Eiweiß, Kohlenhydrate, Fett je 100 g, Gramm je Stück]
 const cleanNut=o=>{const r={};if(o&&typeof o==='object')Object.keys(o).slice(0,400).forEach(k=>{const v=o[k];if(k.length<100&&Array.isArray(v)&&v.length===5&&v.every(x=>typeof x==='number'&&isFinite(x)&&x>=0))r[k]=v});return r};
-const cleanSettings=o=>({planDay:day(o&&o.planDay,6),shopDay:day(o&&o.shopDay,0),persons:persN(o&&o.persons),sortB:['az','rating','count'].includes(o&&o.sortB)?o.sortB:'az',sortR:['az','rating','new'].includes(o&&o.sortR)?o.sortR:'az',cats:cleanCats(o&&o.cats),nut:cleanNut(o&&o.nut)});
+const cleanOrd=o=>typeof o==='string'&&/^[A-Z]{1,20}$/.test(o)&&new Set(o).size===o.length?o:'';
+const cleanOft=o=>{const r={};if(o&&typeof o==='object')Object.keys(o).slice(0,200).forEach(k=>{const v=o[k];if(k.length<80&&Array.isArray(v)&&typeof v[0]==='string'&&v[0].length<80&&Number.isInteger(v[1])&&v[1]>0)r[k]=[v[0],Math.min(9999,v[1])]});return r};
+const cleanSettings=o=>{const r=cleanBase(o),d=cleanOrd(o&&o.ord),f=cleanOft(o&&o.oft);if(d)r.ord=d;if(Object.keys(f).length)r.oft=f;return r};
+const cleanBase=o=>({planDay:day(o&&o.planDay,6),shopDay:day(o&&o.shopDay,0),persons:persN(o&&o.persons),sortB:['az','rating','count'].includes(o&&o.sortB)?o.sortB:'az',sortR:['az','rating','new'].includes(o&&o.sortR)?o.sortR:'az',cats:cleanCats(o&&o.cats),nut:cleanNut(o&&o.nut)});
 let shop=load(K.s,[]),recipes=load(K.x,[]),meals=load(K.m,[]),books=load(K.bk,[]);
 // Ältere Rezepte mit Buchname bekommen ein Kochbuch-Modul
 recipes.forEach(r=>{if(r.book&&!r.bid){let b=books.find(x=>x.name===r.book);if(!b){b={id:Date.now()+books.length,name:r.book,cover:''};books.push(b)}r.bid=b.id}delete r.book});
@@ -309,7 +312,7 @@ function foodStep(){
   if(pend.length)return{id:'step-tolist',cls:'next',prio:100,icon:'cart',title:pend.length+' '+(pend.length===1?'Gericht':'Gerichte')+' noch nicht auf der Einkaufsliste',text:'Übernimm die Zutaten für '+wk+'. Gleiche Zutaten werden zusammengerechnet.',
     acts:[{l:'Zutaten übernehmen',run:()=>{mealStart=off?monOf(off):null;mealsToShop()}}]};
   if(pan.length)return{id:'step-pantry',cls:'next',prio:100,icon:'home',title:'Vorrat prüfen',text:pan.length+' '+(pan.length===1?'Zutat hast':'Zutaten hast')+' du wahrscheinlich zu Hause. Schau kurz nach, bevor du einkaufst.',
-    acts:[{l:'Vorrat prüfen',run:()=>{shopMode='plan';go('shop')}}]};
+    acts:[{l:'Vorrat prüfen',run:()=>{panOpen=true;shopMode='plan';go('shop')}}]};
   if(must.length)return{id:'step-shop',cls:'next',prio:100,icon:'cart',title:'Einkaufen: '+must.length+' '+(must.length===1?'Artikel':'Artikel'),text:dowIdx(t)===settings.shopDay?'Heute ist dein Einkaufstag.':'Alles ist geplant, die Liste ist fertig.',
     acts:[{l:'Im Laden',run:()=>{shopMode='store';go('shop')}},{l:'Liste ansehen',run:()=>{shopMode='plan';go('shop')}}]};
   return null;
@@ -350,7 +353,7 @@ function renderMore(){
   if(backupText)h+=`<textarea id="btext" readonly aria-label="Sicherung als Text">${esc(backupText)}</textarea>`;
   h+=`</div>`;
   if(hasLegacy())h+=`<div class="sec"><h2>Ausgeblendet</h2></div><div class="card"><p class="hint" style="margin:0">Aufgaben, Gewohnheiten, Notizen, Projekte und Rückblicke sind ausgeblendet. Deine früheren Einträge bleiben erhalten und stecken in jeder Sicherung.</p></div>`;
-  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 66</p>`;
+  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 67</p>`;
   $('view').innerHTML=h;
 }
 
@@ -639,10 +642,9 @@ function shopUnit(ps){
   if(ps.u||ps.q==null)return ps.u;const e=ingFind(ps.name);if(!e||!['g','ml','EL','TL','Prise','Zehe'].includes(e.u)||(ps.q>=20&&['g','ml'].includes(e.u)))return ps.u;
   return['O','G','C'].includes(e.c)?'Stk':'Pck';
 }
-let shopCatPick='';
 function mkShop(name,q,u,p,rec){
   const e=ingFind(name),unit=u||(q!=null&&e?e.u:''),b=toBase(q==null?null:Math.round(q*100)/100,unit);
-  return{id:uid(),name:e?e.n:cap(String(name).trim()),key:ingKey(name),q:b.q,u:b.u||'',p:!!p,cat:shopCatPick||(settings.cats&&settings.cats[ingKey(name)])||(e?e.c:catGuess(name)),r:rec?[rec]:[],done:false};
+  return{id:uid(),name:e?e.n:cap(String(name).trim()),key:ingKey(name),q:b.q,u:b.u||'',p:!!p,cat:(settings.cats&&settings.cats[ingKey(name)])||(e?e.c:catGuess(name)),r:rec?[rec]:[],done:false};
 }
 function addToShop(name,q,u,p,rec){
   const it=mkShop(name,q,u,p,rec);
@@ -737,41 +739,83 @@ function renderTpl(){
 const catOf=x=>x.cat||((ingFind(x.name)||{}).c)||'S';
 
 let shopMode='plan',recId=null,recPort=0;
-function shopRow(x,pantry){
-  const src=x.r&&x.r.length?`<span class="meta">aus ${x.r.map(esc).join(', ')}</span>`:'';
-  const amt=x.q!=null?`<span class="amt">${esc(fmtAmt(x.q,x.u))}</span>`:'';
-  if(pantry)return `<div class="item pn"><span class="tx"><span>${esc(x.name)}</span>${src}</span>${amt}<div class="pan"><button data-shave="${x.id}">${ic('check',14,2.4)} Habe ich</button><button class="miss" data-smiss="${x.id}">Fehlt</button></div></div>`;
-  return `<div class="item ${x.done?'done':''}"><button class="chk" data-sdone="${x.id}" aria-label="${x.done?'Wieder öffnen':'Abgehakt'}">${x.done?ic('check',16,2.6):''}</button><span class="tx"><span>${esc(x.name)}</span>${src}</span>${amt}<button data-sdel="${x.id}" aria-label="Entfernen" style="border:0;background:none;color:var(--muted);padding:4px">${ic('x',18,2)}</button></div>`;
+let panOpen=false;
+const catOrder=()=>{const o=[...(settings.ord||'')].filter(c=>CATO.includes(c));return o.concat(CATO.filter(c=>!o.includes(c)))};
+const shopFor=x=>x.r&&x.r.length?'für '+x.r.map(esc).join(', '):'';
+const nArt=n=>n+' Artikel';
+function shopRow(x,store){
+  const amt=x.q!=null?`<span class="sa">${esc(fmtAmt(x.q,x.u))}</span>`:'',src=shopFor(x),txt=`<span class="sn"><b>${esc(x.name)}</b>${src?`<small>${src}</small>`:''}</span>${amt}`;
+  const box=`<span class="scb">${x.done?ic('check',16,2.8):''}</span>`;
+  if(store||x.done)return `<button class="sline${x.done?' done':''}" data-sdone="${x.id}" role="checkbox" aria-checked="${!!x.done}">${box}${txt}</button>`;
+  return `<div class="sline"><button class="scx" data-sdone="${x.id}" aria-label="${esc(x.name)} abhaken">${box}</button><button class="sed" data-sedit="${x.id}" aria-label="${esc(x.name)} ändern">${txt}</button></div>`;
+}
+function panCard(pan){
+  if(!pan.length)return'';
+  return `<details class="card span" data-pan="1" ${panOpen?'open':''}><summary><span><b>${pan.length} ${pan.length===1?'Zutat':'Zutaten'} noch zu Hause?</b><small>${pan.slice(0,4).map(x=>esc(x.name)).join(', ')}${pan.length>4?' …':''}</small></span>${ic('chevR',18,2)}</summary>${pan.sort((x,y)=>x.name.localeCompare(y.name,'de')).map(x=>`<div class="pline"><span class="sn"><b>${esc(x.name)}</b><small>${[x.q!=null?esc(fmtAmt(x.q,x.u)):'',shopFor(x)].filter(Boolean).join(' ')}</small></span><button data-shave="${x.id}" aria-label="${esc(x.name)} ist da">Da</button><button class="miss" data-smiss="${x.id}" aria-label="${esc(x.name)} fehlt">Fehlt</button></div>`).join('')}${pan.length>1?`<button class="link" data-shaveall="1">Alles da</button>`:''}</details>`;
+}
+const shopForm=ph=>`<form class="sform" id="sform" autocomplete="off"><input id="sname" type="text" enterkeyhint="done" placeholder="${ph}" aria-label="Artikel"><button aria-label="Hinzufügen">${ic('plus',22,2.2)}</button></form><div class="sug" id="ssug"></div>`;
+function oftList(){
+  const on=new Set(shop.filter(x=>!x.done).map(x=>x.key||ingKey(x.name)));
+  return Object.entries(settings.oft||{}).filter(([k,v])=>v[1]>1&&!on.has(k)).sort((x,y)=>y[1][1]-x[1][1]||x[1][0].localeCompare(y[1][0],'de')).slice(0,8).map(x=>x[1][0]);
+}
+// Beim Abschließen merken, was gekauft wurde, daraus entsteht „Oft gekauft“
+function countBought(l){
+  const o=Object.assign({},settings.oft);l.forEach(x=>{const k=x.key||ingKey(x.name);if(k.length<80&&x.name.length<80)o[k]=[x.name,(o[k]?o[k][1]:0)+1]});
+  settings.oft=Object.fromEntries(Object.entries(o).sort((x,y)=>y[1][1]-x[1][1]).slice(0,150));saveC();
 }
 function renderShop(){
-  const open=shop.filter(x=>!x.done),done=shop.filter(x=>x.done);
-  const must=open.filter(x=>x.p!==true),pan=open.filter(x=>x.p===true);
-  const store=shopMode==='store';
-  setTop('Einkauf',store?(done.length+' von '+(must.length+done.length)+' im Wagen'):must.length+' zu kaufen'+(pan.length?' · '+pan.length+' prüfen':''));
-  const seg=`<div class="seg">${[['plan','Planen'],['store','Im Laden']].map(([k,n])=>`<button data-shmode="${k}" class="${shopMode===k?'on':''}">${n}</button>`).join('')}</div>`;
-  // Abgehaktes gleich oben löschen, ohne bis ans Ende der Liste zu scrollen
-  let h=seg+(done.length?`<button class="btn" data-sclear="1" style="margin:0 0 10px">${ic('trash',18,2)} ${done.length} ${done.length===1?'abgehakten Artikel':'abgehakte Artikel'} löschen</button>`:'');
-  const catGroups=(l)=>CATO.map(c=>{const g=l.filter(x=>catOf(x)===c).sort((a,b)=>a.name.localeCompare(b.name,'de'));return g.length?`<div class="shcat">${CATL[c]}</div>`+g.map(x=>shopRow(x,false)).join(''):''}).join('');
+  const open=shop.filter(x=>!x.done),done=shop.filter(x=>x.done).sort((x,y)=>(y.at||0)-(x.at||0));
+  const must=open.filter(x=>x.p!==true),pan=open.filter(x=>x.p===true),store=shopMode==='store',tot=must.length+done.length;
+  const groups=(l,st)=>catOrder().map(c=>{const g=l.filter(x=>catOf(x)===c).sort((x,y)=>x.name.localeCompare(y.name,'de'));return g.length?`<section class="card scat c${c}"><h2><i></i>${CATL[c]}${g.length>1?`<small>${g.length}</small>`:''}</h2>${g.map(x=>shopRow(x,st)).join('')}</section>`:''}).join('');
+  let h='';
   if(store){
-    const tot=must.length+done.length;
+    setTop('Im Laden','',{back:'Liste'});
     if(!tot)h+=`<div class="empty"><b>Nichts zu kaufen</b>Die Liste ist leer.</div>`;
-    else h+=`<div class="card hero"><b>${done.length} von ${tot} im Wagen</b><small>${must.length?must.length+' '+(must.length===1?'Artikel fehlt':'Artikel fehlen')+' noch':'Alles im Wagen. Guten Heimweg.'}</small><div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${tot}" aria-valuenow="${done.length}"><i style="width:${Math.round(done.length/tot*100)}%"></i></div></div>`;
-    h+=catGroups(must);
-    if(pan.length)h+=`<details class="tbl"><summary>Vorrat prüfen (${pan.length})</summary><p class="hint">Hast du das zu Hause? „Fehlt“ setzt es auf die Einkaufsliste.</p>${pan.sort((a,b)=>a.name.localeCompare(b.name,'de')).map(x=>shopRow(x,true)).join('')}</details>`;
-    if(done.length)h+=`<div class="sec"><h2>Im Wagen</h2><span class="meta">${done.length}</span></div>`+done.map(x=>shopRow(x,false)).join('')+`<button class="btn main" data-sclear="1" style="margin-top:14px">Einkauf beendet: Abgehakte entfernen</button>`;
+    else if(!must.length)h+=`<section class="rday sfin"><div class="rdt"><b>Alles im Wagen</b><small>${nArt(done.length)} abgehakt</small></div><div class="rda"><button class="d0b" data-sclear="1">Einkauf abschließen</button></div></section>`;
+    else h+=`<div class="sprog"><div><b>Noch ${must.length}</b><span>${done.length} von ${tot}${done.length?'':' im Wagen'}</span>${done.length?'<button data-sclear="1">Abschließen</button>':''}</div><div class="prog" role="progressbar" aria-label="Im Wagen" aria-valuemin="0" aria-valuemax="${tot}" aria-valuenow="${done.length}"><i style="width:${Math.round(done.length/tot*100)}%"></i></div></div>`;
+    h+=groups(must,true)+panCard(pan)+shopForm('Noch etwas vergessen?');
+    if(done.length)h+=`<div class="sec"><h2>Im Wagen</h2><span class="meta">${done.length}</span></div><div class="card scat">${done.map(x=>shopRow(x,true)).join('')}</div>`;
+    if(done.length&&must.length)h+=`<button class="btn" data-sclear="1" style="margin-top:14px">Einkauf abschließen</button><p class="hint" style="text-align:center">Was noch fehlt, bleibt auf der Liste.</p>`;
+    if(tot)h+=`<button class="link sord" data-sord="1">Reihenfolge der Bereiche ändern</button>`;
     $('view').innerHTML=h;return;
   }
-  h+=`<form class="sform" id="sform" autocomplete="off"><input id="sname" type="text" placeholder="Artikel, z. B. 2 Tomaten" aria-label="Artikel"><button aria-label="Hinzufügen">${ic('plus',22,2.2)}</button></form><div class="sug" id="ssug"></div>`+shopCatChips();
-  if(!shop.length)h+=`<div class="empty"><b>Die Liste ist leer</b>Schreibe oben einen Artikel auf, zum Beispiel „2 Tomaten“, oder übernimm die Zutaten aus dem Wochenplan unter „Essen“.</div>`;
-  if(must.length){
-    h+=`<div class="sec"><h2>Unbedingt kaufen</h2><span class="meta">${must.length}</span></div>`+catGroups(must);
-  }
-  if(pan.length){
-    h+=`<div class="sec"><h2>Wahrscheinlich vorrätig</h2><button class="link" data-shaveall="1">Alles da</button></div><p class="hint">Schau kurz nach, ob du es zu Hause hast. „Fehlt“ schiebt es nach oben.</p>`+pan.sort((a,b)=>a.name.localeCompare(b.name,'de')).map(x=>shopRow(x,true)).join('');
-  }
-  if(done.length)h+=`<div class="sec"><h2>Abgehakt</h2><span class="meta">${done.length}</span></div>`+done.map(x=>shopRow(x,false)).join('')+`<button class="clear" data-sclear="1">Abgehakte entfernen (${done.length})</button>`;
+  setTop('Einkauf','');
+  const pend=pendingMeals(),oft=oftList();
+  if(must.length)h+=`<section class="rday shero"><div class="rdt"><b>${nArt(must.length)}</b><small>${done.length?`${done.length} schon abgehakt`:'auf deiner Liste'}</small></div><button class="d0b" data-shmode="store">${ic('cart',19,2)} Im Laden starten</button></section>`;
+  // Abgehaktes gleich oben löschen, ohne bis ans Ende der Liste zu scrollen
+  if(done.length)h+=`<button class="btn" data-sclear="1" style="margin:12px 0 0">${ic('trash',18,2)} ${done.length} ${done.length===1?'abgehakten':'abgehakte'} Artikel löschen</button>`;
+  h+=shopForm('Artikel, z. B. 2 Tomaten');
+  if(oft.length)h+=`<div class="soft"><small>Oft gekauft</small><div class="frow">${oft.map(n=>`<button type="button" class="chip" data-soft="${esc(n)}">${ic('plus',14,2.4)} ${esc(n)}</button>`).join('')}</div></div>`;
+  if(pend.length)h+=`<button class="card spend" data-mtoshop="1"><span class="si">${ic('plate',20,2)}</span><span><b>${pend.length} ${pend.length===1?'Gericht':'Gerichte'} aus dem Essensplan</b><small>Zutaten auf die Liste setzen</small></span>${ic('plus',20,2.2)}</button>`;
+  h+=panCard(pan);
+  if(!shop.length)h+=`<div class="empty"><b>Die Liste ist leer</b>Schreib oben einen Artikel auf${pend.length?' oder übernimm die Zutaten aus dem Essensplan':''}.</div>${pend.length?'':`<button class="btn" data-nav="meals">${ic('plate',18,2)} Zum Essensplan</button>`}`;
+  h+=groups(must,false);
+  if(done.length)h+=`<div class="sec"><h2>Abgehakt</h2><span class="meta">${done.length}</span></div><div class="card scat">${done.map(x=>shopRow(x,false)).join('')}</div>`;
   $('view').innerHTML=h;
 }
+/* Artikel ändern und Reihenfolge der Bereiche (Fenster) */
+function renderItem(){
+  const x=shop.find(t=>t.id==sheet.id);if(!x)return;
+  const big=x.q!=null&&x.q>=1000&&(x.u==='g'||x.u==='ml'),n=x.q==null?'':fmtNum(big?x.q/1000:x.q),u=big?(x.u==='g'?'kg':'l'):x.u||'';
+  $('it-body').innerHTML=`<label class="lbl" for="i-name">Artikel</label><input id="i-name" type="text" maxlength="79" value="${esc(x.name)}"><div class="irow"><div><label class="lbl" for="i-q">Menge</label><input id="i-q" type="text" inputmode="decimal" value="${n}" placeholder="–"></div><div><label class="lbl" for="i-u">Einheit</label><select id="i-u"><option value="">Keine</option>${UNITS.map(k=>`<option ${k===u?'selected':''}>${k}</option>`).join('')}</select></div></div><label class="lbl" for="i-cat">Bereich im Laden</label><select id="i-cat">${catOrder().map(c=>`<option value="${c}" ${c===catOf(x)?'selected':''}>${CATL[c]}</option>`).join('')}</select>${x.r&&x.r.length?`<p class="hint">Gebraucht für ${x.r.map(esc).join(', ')}.</p>`:''}<div class="acts"><button type="button" data-sdel="${x.id}">Löschen</button><button type="submit" class="ok">Speichern</button></div>`;
+}
+function renderOrd(){
+  const l=catOrder();
+  $('it-body').innerHTML=`<p class="hint" style="margin:0 0 6px">Sortiere die Bereiche so, wie du durch deinen Laden gehst.</p>${l.map((c,i)=>`<div class="oline c${c}"><i></i><span>${CATL[c]}</span><button type="button" data-omv="${c}|-1" ${i?'':'disabled'} aria-label="${CATL[c]} nach oben">${ic('chevL',18,2.2)}</button><button type="button" data-omv="${c}|1" ${i<l.length-1?'':'disabled'} aria-label="${CATL[c]} nach unten">${ic('chevR',18,2.2)}</button></div>`).join('')}<div class="acts"><button type="submit" class="ok">Fertig</button></div>`;
+}
+$('itform').addEventListener('submit',e=>{
+  e.preventDefault();
+  if(sheet.mode==='ord'){closeSheet();render();return}
+  const x=shop.find(t=>t.id==sheet.id),name=$('i-name').value.trim();if(!x){closeSheet();render();return}
+  if(!name){toast('Gib dem Artikel einen Namen.',true);return}
+  const t=$('i-q').value.trim(),v=parseFloat(t.replace(',','.'));if(t&&!(v>0)){toast('Die Menge muss eine Zahl sein.',true);return}
+  const b=toBase(t?Math.round(v*100)/100:null,$('i-u').value);
+  if(name!==x.name){x.name=cap(name);x.key=ingKey(name)}
+  x.q=b.q;x.u=b.q==null?'':b.u||'';
+  const ct=$('i-cat').value;if(ct!==catOf(x)){x.cat=ct;settings.cats=Object.assign({},settings.cats,{[x.key||ingKey(x.name)]:ct});saveC()}   // gilt künftig für diesen Artikel
+  saveS();closeSheet();render();
+});
+document.addEventListener('toggle',e=>{if(e.target.dataset&&e.target.dataset.pan)panOpen=e.target.open},true);
 let recTab='ing',recBack='rcol',recY=0;
 function renderRecipe(){
   const r=recOf(recId);
@@ -823,10 +867,6 @@ function renderCook(){
   h+=ratingBox(r,'Wie hat es geschmeckt?');
   h+=`<button class="btn" data-redit="${r.id}" style="margin-top:18px">Rezept bearbeiten</button>`;
   $('view').innerHTML=h;
-}
-function shopCatChips(){
-  const pick=[['','Automatisch'],['P','Drogerie'],['H','Haushalt'],['L','Baby'],['Z','Tier'],['D','Getränke'],['S','Sonstiges']];
-  return `<div class="lbl" style="margin:6px 0 4px">Bereich für neue Artikel</div><div class="frow">${pick.map(([k,n])=>`<button type="button" class="chip ${shopCatPick===k?'on':''}" data-scat="${k}">${n}</button>`).join('')}</div>`;
 }
 function updateShopSug(){
   const el=$('ssug'),inp=$('sname');if(!el||!inp)return;
@@ -939,8 +979,10 @@ $('bform').addEventListener('submit',e=>{
 });
 function openSheet(mode,id,pre){
   sheet={mode,id:id||null};
-  $('tplform').hidden=mode!=='tpl';$('mform').hidden=mode!=='meal';$('rform').hidden=mode!=='recipe';$('bform').hidden=mode!=='book';$('sugform').hidden=mode!=='sug';$('fitform').hidden=mode!=='fit';
-  if(mode==='sug'){
+  $('tplform').hidden=mode!=='tpl';$('mform').hidden=mode!=='meal';$('rform').hidden=mode!=='recipe';$('bform').hidden=mode!=='book';$('sugform').hidden=mode!=='sug';$('fitform').hidden=mode!=='fit';$('itform').hidden=mode!=='item'&&mode!=='ord';
+  if(mode==='item'){$('sh-title').textContent='Artikel ändern';renderItem()}
+  else if(mode==='ord'){$('sh-title').textContent='Reihenfolge im Laden';renderOrd()}
+  else if(mode==='sug'){
     $('sh-title').textContent='Abendessen vorschlagen';renderSug();
   }else if(mode==='tpl'){
     $('sh-title').textContent='Rezeptideen';tplSel=new Set();renderTpl();
@@ -973,7 +1015,7 @@ function openSheet(mode,id,pre){
     $('r-del').hidden=!x;
   }
   $('sheet').hidden=false;document.body.classList.add('lock');
-  if(!id&&mode!=='fit'&&!(pre&&pre.rid))setTimeout(()=>{try{if(!$('sheet').hidden&&!$('sheet').contains(document.activeElement))$(mode==='recipe'?'r-name':mode==='meal'?'m-q':'tpl-ok').focus()}catch(e){}},60);
+  if(!id&&mode!=='fit'&&mode!=='ord'&&!(pre&&pre.rid))setTimeout(()=>{try{if(!$('sheet').hidden&&!$('sheet').contains(document.activeElement))$(mode==='recipe'?'r-name':mode==='meal'?'m-q':'tpl-ok').focus()}catch(e){}},60);
 }
 function closeSheet(){const wasFit=sheet.mode==='fit';$('sheet').hidden=true;document.body.classList.remove('lock');sheet={mode:null,id:null};if(wasFit)Fit.closed()}
 $('sh-x').innerHTML=ic('x',18,2);
@@ -1050,7 +1092,7 @@ document.addEventListener('click',e=>{
   // Navigation
   if(D.nav){if(D.nav==='fit'){if(view==='train')view='fit';Fit.home()}else go(D.nav);return}
   if(D.go){go(D.go);return}
-  if(D.back){if(view==='train'||view==='fit')Fit.home();else if(view==='games')go(Learn.from());else if(view==='cook')go(cookFrom);else if(view==='recipe'){const y=recY;go(recBack);window.scrollTo(0,y)}else go('recipes');return}
+  if(D.back){if(view==='train'||view==='fit')Fit.home();else if(view==='games')go(Learn.from());else if(view==='shop'){shopMode='plan';go('shop')}else if(view==='cook')go(cookFrom);else if(view==='recipe'){const y=recY;go(recBack);window.scrollTo(0,y)}else go('recipes');return}
   if(D.rcol){recCol=D.rcol;recGang='';recCui='';filtOpen=false;sugEdit=false;go('rcol');return}
   if(D.sugb){const b=books.find(q=>String(q.id)===D.sugb);if(b){if(b.nosug)delete b.nosug;else b.nosug=true;saveB();render()}return}
   if(D.sugr){const r=recOf(+D.sugr);if(r){toggleSug(r);render()}return}
@@ -1081,7 +1123,11 @@ document.addEventListener('click',e=>{
   else if(D.redit){openSheet('recipe',D.redit);return}
   else if(D.rsample){snap.last=snap();recipes=recipes.concat(makeSamples());saveX();render();toast('Beispielrezepte geladen');return}
   // Einkauf
-  else if(D.shmode){shopMode=D.shmode}
+  else if(D.shmode){shopMode=D.shmode;window.scrollTo(0,0)}
+  else if(D.sedit){openSheet('item',D.sedit);return}
+  else if(D.sord){openSheet('ord');return}
+  else if(D.omv){const[c,d]=D.omv.split('|'),l=catOrder(),i=l.indexOf(c),j=i+ +d;if(l[j]){[l[i],l[j]]=[l[j],l[i]];settings.ord=l.join('');saveC();renderOrd();const n=document.querySelector(`[data-omv="${D.omv}"]`);if(n&&!n.disabled)n.focus()}return}
+  else if(D.soft){const e=ingFind(D.soft);addToShop(D.soft,null,'',false,'');saveS();render();toast((e?e.n:D.soft)+' steht auf der Liste',true);return}
   else if(D.shgo){shopMode=D.shgo;go('shop');return}
   else if(D.shave){destructive('Als vorhanden abgehakt',()=>{shop=shop.filter(t=>t.id!=D.shave);saveS()});return}
   else if(D.smiss){const x=shop.find(t=>t.id==D.smiss);if(x){x.p=false;saveS()}}
@@ -1089,11 +1135,10 @@ document.addEventListener('click',e=>{
   else if(D.filt){filtOpen=!filtOpen}
   else if(D.gang!==undefined){recGang=D.gang}
   else if(D.cui!==undefined){recCui=D.cui}
-  else if(D.scat!==undefined){shopCatPick=D.scat}
   else if(D.ssug){const inp=$('sname'),txt=inp.value.trim(),pr=parseShopText(txt);inp.value=txt.slice(0,txt.length-pr.name.length)+D.ssug;updateShopSug();inp.focus();return}
-  else if(D.sdone){const x=shop.find(t=>t.id==D.sdone);x.done=!x.done;saveS()}
-  else if(D.sdel){destructive('Artikel entfernt',()=>{shop=shop.filter(t=>t.id!=D.sdel);saveS()});return}
-  else if(D.sclear){destructive('Abgehakte entfernt',()=>{shop=shop.filter(t=>!t.done);saveS()});return}
+  else if(D.sdone){const x=shop.find(t=>t.id==D.sdone);if(!x){render();return}x.done=!x.done;if(x.done)x.at=Date.now();else delete x.at;saveS()}
+  else if(D.sdel){if(sheet.mode)closeSheet();destructive('Artikel entfernt',()=>{shop=shop.filter(t=>t.id!=D.sdel);saveS()});return}
+  else if(D.sclear){const l=shop.filter(t=>t.done);destructive(shopMode==='store'?'Einkauf abgeschlossen':'Abgehakte entfernt',()=>{countBought(l);shop=shop.filter(t=>!t.done);saveS();if(shopMode==='store'){shopMode='plan';window.scrollTo(0,0)}});return}
   // Sicherung
   else if(D.bdl){downloadBackup();return}
   else if(D.bcopy){copyBackup();return}
@@ -1117,7 +1162,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('submit',e=>{
   if(e.target.id!=='sform')return;
   e.preventDefault();const v=$('sname').value.trim();if(!v)return;
-  const ps=parseShopText(v);if(shopCatPick&&!ingFind(ps.name)){settings.cats=settings.cats||{};settings.cats[ingKey(ps.name)]=shopCatPick;saveC()}addToShop(ps.name,ps.q,shopUnit(ps),false,'');shopCatPick='';saveS();render();$('sname').focus();
+  const ps=parseShopText(v);addToShop(ps.name,ps.q,shopUnit(ps),false,'');saveS();render();$('sname').focus({preventScroll:true});
 });
 document.addEventListener('change',e=>{
   const t=e.target;if(!t.dataset)return;
