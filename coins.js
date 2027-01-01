@@ -41,6 +41,7 @@ const Coins=(()=>{
     ['w','Gewicht eingetragen',1,(d,o)=>num(o.w)>0],
     ['sl','Schlaf eingetragen',1,(d,o)=>num(o.sl)>0],
     ['m','Körpermaße eingetragen',2,(d,o)=>Object.keys(o.m||{}).length],
+    ['shot','Fortschrittsbild gemacht',2,d=>Shots.on(d)],
     ['plan','Essen geplant',2,d=>act(d).plan],
     ['shop','Einkauf abgeschlossen',2,d=>act(d).shop],
     ['rec','Neues Rezept angelegt',2,d=>act(d).rec],
@@ -53,7 +54,7 @@ const Coins=(()=>{
   }
   const streak=()=>Train.stat('open');
   const bonuses=s=>s.up.filter(([d,n])=>d>=START&&bonus(n)).map(([d,n])=>[d,n,bonus(n)]);
-  const days=()=>{const s=new Set(),t=today();['day:','opn:','act:'].forEach(p=>list(p,true).forEach(([d])=>{if(d>=START&&d<=t)s.add(d)}));return[...s]};
+  const days=()=>{const s=new Set(),t=today();['day:','opn:','act:'].forEach(p=>list(p,true).forEach(([d])=>{if(d>=START&&d<=t)s.add(d)}));Shots.days().forEach(d=>{if(d>=START&&d<=t)s.add(d)});return[...s]};
   const sumOf=d=>got(d).reduce((s,x)=>s+x[2],0);
   const total=()=>days().reduce((s,d)=>s+sumOf(d),0)+list('rev:').filter(([,r])=>r.at>=START).length*REV[2]+bonuses(streak()).reduce((s,x)=>s+x[2],0);
   const spent=()=>list('buy:').reduce((s,[,b])=>s+num(b.c),0);

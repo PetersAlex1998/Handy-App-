@@ -1,7 +1,25 @@
 'use strict';
 /* Weitere Einzelfragen fürs Gamecenter. Zeile wie in quiz.js: Frage|Richtig|Falsch|Falsch|Falsch|Erklärung */
 const QUIZ_MORE={
-po:`Wie oft wird der Bundestag regulär gewählt?|Alle 4 Jahre|Alle 3 Jahre|Alle 5 Jahre|Alle 6 Jahre|Vorgezogene Wahlen sind nur unter engen Bedingungen möglich.
+po:`Welches dieser Bundesländer ist ein Stadtstaat?|Bremen|Saarland|Hessen|Thüringen|Die beiden anderen sind Berlin und Hamburg.
+Welches ist das flächengrößte Bundesland?|Bayern|Niedersachsen|Baden-Württemberg|Nordrhein-Westfalen|Die meisten Menschen leben dagegen in Nordrhein-Westfalen.
+Wie viele Kantone hat die Schweiz?|26|16|20|23|Jeder Kanton hat eine eigene Verfassung und ein eigenes Parlament.
+Wie viele Bundesländer hat Österreich?|9|7|12|16|Das größte nach Fläche ist Niederösterreich.
+Wie lange dauert eine reguläre Amtszeit des US-Präsidenten?|4 Jahre|5 Jahre|6 Jahre|7 Jahre|Gewählt wird im November, die Amtseinführung ist am 20. Januar.
+Wie lange dauert eine Amtszeit im US-Senat?|6 Jahre|2 Jahre|4 Jahre|8 Jahre|Im Repräsentantenhaus sind es nur zwei Jahre.
+Wie viele Mitglieder hat der Supreme Court der USA?|9|7|11|12|Sie werden auf Lebenszeit ernannt.
+In welchem Gebäude tagt der US-Kongress?|Kapitol|Weißes Haus|Pentagon|Lincoln Memorial|Im Pentagon sitzt das Verteidigungsministerium.
+Was ist ein Volksentscheid?|Das Volk stimmt direkt über eine Sachfrage ab|Das Volk wählt den Kanzler|Das Parlament löst sich auf|Ein Gericht hebt ein Gesetz auf|In den Bundesländern gibt es ihn, auf Bundesebene nur in engen Ausnahmefällen.
+Was sind Überhangmandate?|Mehr Direktmandate, als einer Partei nach Zweitstimmen zustehen|Sitze für Nachrücker|Stimmen aus der Briefwahl|Mandate für fraktionslose Abgeordnete|Mit der Wahlrechtsreform von 2023 wurden sie für den Bundestag abgeschafft.
+Was ist ein Veto?|Ein Einspruch, der einen Beschluss verhindert|Eine Stimmenthaltung|Eine Mehrheit von zwei Dritteln|Ein Antrag auf Vertagung|Lateinisch für: ich verbiete.
+Welche Mehrheit braucht eine Änderung des Grundgesetzes?|Zwei Drittel in Bundestag und Bundesrat|Einfache Mehrheit im Bundestag|Drei Viertel im Bundestag|Zwei Drittel der Bundesländer|Die Grundsätze aus Artikel 1 und 20 dürfen gar nicht geändert werden.
+Was schützt das Briefgeheimnis aus Artikel 10 auch?|Telefonate|Testamente|Steuererklärungen|Geschäftsideen|Artikel 10 schützt das Brief-, Post- und Fernmeldegeheimnis.
+Wer leitet die Sitzungen des Bundestags?|Der Bundestagspräsident|Der Bundeskanzler|Der Bundespräsident|Der Fraktionschef der größten Partei|Protokollarisch ist es das zweithöchste Amt im Staat.
+Welches Land hat kein einheitliches Verfassungsdokument?|Vereinigtes Königreich|Frankreich|Italien|Spanien|Die britische Verfassung besteht aus vielen Gesetzen, Urteilen und Gewohnheiten.
+In welcher Stadt hat das Europäische Parlament seinen offiziellen Sitz?|Straßburg|Brüssel|Luxemburg|Den Haag|Viele Sitzungen finden trotzdem in Brüssel statt.
+Mit welchem Vertrag wurde 1992 die Europäische Union beschlossen?|Vertrag von Maastricht|Vertrag von Lissabon|Römische Verträge|Vertrag von Nizza|In Kraft trat er am 1. November 1993.
+Was macht der Bundesrechnungshof?|Er prüft, wie der Bund mit Geld umgeht|Er legt die Steuersätze fest|Er druckt Banknoten|Er zahlt Renten aus|Seine Mitglieder sind unabhängig wie Richter.
+Wie oft wird der Bundestag regulär gewählt?|Alle 4 Jahre|Alle 3 Jahre|Alle 5 Jahre|Alle 6 Jahre|Vorgezogene Wahlen sind nur unter engen Bedingungen möglich.
 Wie oft wird das Europäische Parlament gewählt?|Alle 5 Jahre|Alle 4 Jahre|Alle 6 Jahre|Alle 7 Jahre|Die erste Direktwahl war 1979.
 Wer wählt den Bundespräsidenten?|Die Bundesversammlung|Der Bundestag allein|Das Volk direkt|Der Bundesrat|Sie besteht aus dem Bundestag und gleich vielen Mitgliedern, die die Länder bestimmen.
 Wie lange dauert eine Amtszeit des Bundespräsidenten?|5 Jahre|4 Jahre|6 Jahre|7 Jahre|Eine direkte Wiederwahl ist nur einmal möglich.
@@ -169,7 +187,25 @@ Welche Ladung hat ein Elektron?|Negativ|Positiv|Keine|Wechselnd|Protonen sind po
 Aus welchen Metallen besteht Bronze hauptsächlich?|Kupfer und Zinn|Kupfer und Zink|Eisen und Kohlenstoff|Gold und Silber|Kupfer und Zink ergeben Messing.
 Was besagt Newtons drittes Gesetz?|Kraft gleich Gegenkraft|Energie geht verloren|Schwere Dinge fallen schneller|Licht ist langsam|Im Vakuum fallen eine Feder und ein Hammer gleich schnell.
 Was entsteht beim Rosten von Eisen?|Eisenoxid|Eisenchlorid|Stahl|Kohle|Dafür braucht es Sauerstoff und Wasser.`,
-er:`Woraus wird Glas hauptsächlich hergestellt?|Quarzsand|Kalkstein allein|Kunststoff|Salz|Dazu kommen Soda und Kalk.
+er:`Wofür steht „Bit“ in der Informatik?|Binary Digit|Basic Information Table|Byte in Transfer|Built-in Text|Ein Bit kann genau zwei Zustände haben: 0 oder 1.
+Was misst die Einheit Watt?|Leistung|Spannung|Stromstärke|Widerstand|1.000 Watt über eine Stunde ergeben eine Kilowattstunde.
+Was macht ein Katalysator im Auto?|Er wandelt giftige Abgase um|Er erhöht die Leistung|Er kühlt den Motor|Er filtert das Öl|Aus Kohlenmonoxid wird zum Beispiel Kohlendioxid.
+Woraus besteht Messing?|Kupfer und Zink|Kupfer und Zinn|Eisen und Nickel|Aluminium und Kupfer|Kupfer und Zinn ergeben Bronze.
+Warum rostet Edelstahl kaum?|Chrom bildet eine schützende Schicht|Er enthält kein Eisen|Er ist mit Lack überzogen|Er ist magnetisch|Die hauchdünne Oxidschicht erneuert sich bei Kratzern von selbst.
+Was nutzt ein Mikrowellenherd, um Essen zu erhitzen?|Elektromagnetische Wellen|Ultraschall|Infrarotlampen|Radioaktive Strahlung|Sie bringen vor allem die Wassermoleküle in Bewegung.
+Wie orten Radargeräte ein Objekt?|Mit reflektierten Funkwellen|Mit Schallwellen im Wasser|Mit Wärmebildern|Mit Magnetfeldern|Mit Schall unter Wasser arbeitet dagegen das Sonar.
+Welches Metall steckt in den meisten Handy-Akkus?|Lithium|Blei|Quecksilber|Zink|Blei steckt in der klassischen Starterbatterie im Auto.
+Was ist ein Algorithmus?|Eine eindeutige Schritt-für-Schritt-Anleitung|Ein Speicherbaustein|Ein Computervirus|Eine Programmiersprache|Auch ein Kochrezept ist im Grunde einer.
+Nach wem ist das Wort Algorithmus benannt?|Al-Chwarizmi|Archimedes|Algernon Blackwood|Aristoteles|Der persische Gelehrte lebte im 9. Jahrhundert.
+Was macht eine Firewall?|Sie kontrolliert den Datenverkehr im Netzwerk|Sie kühlt den Prozessor|Sie sichert Dateien|Sie beschleunigt das WLAN|Sie lässt nur erlaubte Verbindungen durch.
+Was ist Zwei-Faktor-Authentifizierung?|Anmeldung mit zwei verschiedenen Nachweisen|Zwei gleiche Passwörter|Anmeldung auf zwei Geräten zugleich|Ein doppelt so langes Passwort|Zum Beispiel Passwort und ein Code auf dem Handy.
+Was nutzt eine Wärmepumpe zum Heizen vor allem?|Wärme aus Luft, Erde oder Wasser|Verbrennung von Holz|Abwärme des Fernsehers|Reine Sonnenstrahlung|Sie arbeitet wie ein Kühlschrank in umgekehrter Richtung.
+Welche Geschwindigkeit entspricht ungefähr Mach 1 am Boden?|1.235 km/h|340 km/h|800 km/h|3.000 km/h|Das sind etwa 343 Meter pro Sekunde bei 20 Grad.
+Warum fliegt ein Heißluftballon?|Warme Luft ist leichter als kalte|Warme Luft ist schwerer als kalte|Der Brenner drückt ihn hoch|Der Wind hebt ihn an|Das erste Modell mit Menschen an Bord bauten 1783 die Brüder Montgolfier.
+Was ist ein 3D-Druck?|Aufbau eines Objekts Schicht für Schicht|Ausfräsen aus einem Block|Druck auf Hochglanzpapier|Ein Film mit Spezialbrille|Man nennt das auch additive Fertigung.
+Wie heißt das Verfahren, mit dem Milch kurz erhitzt und haltbar wird?|Pasteurisieren|Galvanisieren|Vulkanisieren|Destillieren|Es ist nach dem Chemiker Louis Pasteur benannt.
+Was entsteht beim Vulkanisieren aus Kautschuk?|Gummi|Glas|Porzellan|Nylon|Charles Goodyear entdeckte das Verfahren um 1839.
+Woraus wird Glas hauptsächlich hergestellt?|Quarzsand|Kalkstein allein|Kunststoff|Salz|Dazu kommen Soda und Kalk.
 Woraus wurde Papyrus hergestellt?|Einer Schilfpflanze|Schafshaut|Seide|Baumrinde der Birke|Pergament bestand aus Tierhaut.
 Wo wurde das Papier erfunden?|China|Ägypten|Griechenland|Indien|Vor rund 2.000 Jahren. Nach Europa kam es über die arabische Welt.
 Welche Erfindung stammt ebenfalls aus China?|Schwarzpulver|Dampfmaschine|Brille|Dynamit|Auch Kompass und Porzellan kommen von dort.
@@ -326,7 +362,22 @@ In welcher Stadt gibt es die Goldenen Bären?|Berlin|Cannes|Venedig|Locarno|In C
 Aus welchem Land kommt der Comicheld Tim mit Hund Struppi?|Belgien|Frankreich|Schweiz|Niederlande|Zeichner war Hergé.
 Wer erfand Asterix gemeinsam mit Albert Uderzo?|René Goscinny|Hergé|Morris|Walt Disney|Morris zeichnete Lucky Luke.
 Wie heißt die Heimatstadt von Donald Duck?|Entenhausen|Gansdorf|Metropolis|Gotham|Gotham City gehört zu Batman.`,
-wi:`Was ist der Unterschied zwischen Aktie und Anleihe?|Aktie ist Eigentum, Anleihe ein Kredit|Beides ist dasselbe|Anleihe ist Eigentum, Aktie ein Kredit|Aktien gibt es nur vom Staat|Anleihen zahlen meist feste Zinsen.
+wi:`Was ist Brutto im Vergleich zu Netto beim Gewicht?|Ware mit Verpackung|Ware ohne Verpackung|Nur die Verpackung|Gewicht nach dem Trocknen|Die Verpackung allein heißt Tara.
+Was ist ein Oligopol?|Ein Markt mit wenigen großen Anbietern|Ein Markt mit einem Anbieter|Ein Markt mit sehr vielen Anbietern|Ein Markt ohne Nachfrage|Ein Beispiel ist der Markt für große Verkehrsflugzeuge.
+Was ist Shrinkflation?|Weniger Inhalt zum gleichen Preis|Fallende Löhne|Sinkende Aktienkurse|Kleinere Banknoten|Das Wort verbindet das englische „shrink“ mit Inflation.
+Was bedeutet IPO?|Börsengang eines Unternehmens|Insolvenz eines Unternehmens|Rückkauf eigener Aktien|Fusion zweier Banken|Die Abkürzung steht für Initial Public Offering.
+Was ist Factoring?|Verkauf von Forderungen|Bau einer Fabrik|Miete von Maschinen|Tausch von Aktien|Das Unternehmen bekommt sein Geld so früher.
+Was macht eine Genossenschaft aus?|Sie gehört ihren Mitgliedern|Sie gehört dem Staat|Sie darf keinen Gewinn machen|Sie hat nur einen Eigentümer|Meist hat jedes Mitglied eine Stimme, egal wie viele Anteile es hat.
+Welches Mindestkapital braucht eine GmbH?|25.000 €|1 €|10.000 €|50.000 €|Eine UG lässt sich schon ab 1 € gründen, eine AG braucht 50.000 €.
+Was bedeutet B2B?|Geschäfte zwischen Unternehmen|Geschäfte mit Privatkunden|Zurück zum Ausgangspunkt|Bezahlung auf Raten|Geschäfte mit Privatkunden heißen B2C.
+Was ist Quantitative Easing?|Anleihekäufe durch die Zentralbank|Senkung der Mehrwertsteuer|Kürzung von Staatsausgaben|Abwertung durch den Finanzminister|So kommt zusätzliches Geld in den Markt.
+Was passiert mit deutschen Exporten meist, wenn der Euro stärker wird?|Sie werden im Ausland teurer|Sie werden im Ausland billiger|Sie werden verboten|Der Preis ändert sich nie|Importe werden dafür günstiger.
+Was ist ein Trittbrettfahrer in der Wirtschaft?|Jemand, der nutzt, ohne mitzuzahlen|Jemand, der früh investiert|Ein Kleinaktionär|Ein Händler ohne Laden|Das Problem tritt besonders bei öffentlichen Gütern auf.
+Was ist die Sparquote?|Anteil des Einkommens, der gespart wird|Zinssatz auf dem Sparbuch|Zahl der Sparkonten|Rabatt beim Einkauf|Sie bezieht sich auf das verfügbare Einkommen.
+Was besagt das Gesetz vom abnehmenden Grenznutzen?|Jede weitere Einheit bringt weniger Zusatznutzen|Jede weitere Einheit kostet mehr|Nutzen wächst immer gleich|Nutzen hängt nur vom Preis ab|Das erste Glas Wasser ist bei Durst mehr wert als das fünfte.
+Was sind Blue Chips?|Aktien großer, etablierter Unternehmen|Aktien junger Start-ups|Anleihen von Staaten|Aktien ohne Stimmrecht|Der Begriff stammt von den wertvollen blauen Chips beim Poker.
+Welcher Börsentag ging 1929 als Beginn des großen Crashs ein?|Schwarzer Donnerstag|Schwarzer Montag|Grauer Mittwoch|Blutiger Sonntag|Am 24. Oktober 1929 brachen die Kurse in New York ein, in Europa spricht man vom Schwarzen Freitag.
+Was ist der Unterschied zwischen Aktie und Anleihe?|Aktie ist Eigentum, Anleihe ein Kredit|Beides ist dasselbe|Anleihe ist Eigentum, Aktie ein Kredit|Aktien gibt es nur vom Staat|Anleihen zahlen meist feste Zinsen.
 Was zeigt das Kurs-Gewinn-Verhältnis?|Preis der Aktie im Verhältnis zum Gewinn je Aktie|Gewinn im Verhältnis zum Umsatz|Schulden je Aktie|Anzahl der Aktionäre|Ein hoher Wert steht oft für hohe Wachstumserwartungen.
 Was sind Bullen und Bären an der Börse?|Steigende und fallende Kurse|Große und kleine Anleger|Käufer und Makler|Aktien und Anleihen|Der Bulle stößt nach oben, der Bär schlägt nach unten.
 Was ist ein Freistellungsauftrag?|Zinsen und Gewinne bis zu einer Grenze ohne Steuerabzug|Urlaub ohne Bezahlung|Befreiung von der Krankenkasse|Kreditkündigung|Man erteilt ihn der eigenen Bank.
@@ -346,7 +397,27 @@ Wer schrieb „Das Kapital“?|Karl Marx|Adam Smith|Max Weber|Milton Friedman|De
 Wer gilt als Vater der Sozialen Marktwirtschaft in der Politik?|Ludwig Erhard|Konrad Adenauer|Karl Schiller|Helmut Schmidt|Sein Motto war „Wohlstand für alle“.
 Was war die Tulpenmanie?|Spekulationsblase in den Niederlanden|Blumenkrankheit|Modewelle der 1970er|Bauernaufstand|Sie platzte 1637.
 Was war die Agenda 2010 vor allem?|Reform von Arbeitsmarkt und Sozialsystem|Klimaschutzplan|Steuerreform der EU|Rentengesetz von 1957|Dazu gehörte Hartz IV.`,
-co:`Was gehört zu den Einzelkosten?|Fertigungsmaterial für ein Produkt|Miete der Verwaltung|Gehalt der Geschäftsführung|Versicherung des Gebäudes|Sie lassen sich dem Produkt direkt zurechnen.
+co:`Was ist der Unterschied zwischen Aufwand und Auszahlung?|Aufwand mindert den Erfolg, Auszahlung den Geldbestand|Beides ist dasselbe|Aufwand gibt es nur bei Steuern|Auszahlung gibt es nur bei Löhnen|Eine Abschreibung ist Aufwand, aber keine Auszahlung.
+Was ist eine Kostenstelle?|Ort, an dem Kosten entstehen|Produkt, das Kosten trägt|Konto bei der Bank|Liste aller Lieferanten|Das kann zum Beispiel die IT-Abteilung sein.
+Was ist ein Kostenträger?|Produkt oder Auftrag, dem Kosten zugeordnet werden|Die Person, die zahlt|Der Lieferant|Die Abteilung Einkauf|Die Kostenträgerrechnung fragt: wofür sind Kosten angefallen?
+Worin unterscheiden sich Voll- und Teilkostenrechnung?|In der Zuordnung der Fixkosten|In der Währung|In der Zahl der Produkte|In der Steuerlast|Die Teilkostenrechnung gibt dem Produkt nur die variablen Kosten.
+Was ist EBT?|Ergebnis vor Steuern|Ergebnis vor Zinsen|Ergebnis nach Steuern|Umsatz vor Rabatten|Earnings before Taxes: Die Zinsen sind hier schon abgezogen.
+Was zeigt die Liquidität 1. Grades?|Flüssige Mittel im Verhältnis zu kurzfristigen Schulden|Gewinn im Verhältnis zum Umsatz|Lagerbestand im Verhältnis zum Umsatz|Eigenkapital im Verhältnis zur Bilanzsumme|Im Englischen heißt sie Cash Ratio.
+Was bedeutet DPO?|Tage, bis man Lieferanten bezahlt|Tage, bis Kunden bezahlen|Tage, die Ware im Lager liegt|Tage bis zum Monatsabschluss|Days Payables Outstanding: ein höherer Wert schont die eigene Liquidität.
+Was ist ein Mengeneffekt im Umsatzvergleich?|Umsatzänderung durch andere Stückzahl|Umsatzänderung durch andere Preise|Umsatzänderung durch Wechselkurse|Umsatzänderung durch Steuern|Er wird meist mit dem Planpreis bewertet.
+Was beschreibt der Mixeffekt?|Wirkung einer anderen Zusammensetzung der verkauften Produkte|Wirkung höherer Löhne|Wirkung von Mehrarbeit|Wirkung neuer Steuersätze|Mehr margenschwache Produkte drücken die Marge auch bei gleicher Gesamtmenge.
+Was bedeutet OPEX?|Laufende Betriebsausgaben|Ausgaben für Investitionen|Offene Posten|Optionen auf Aktien|Operating Expenditures, im Gegensatz zu CAPEX.
+Was ist ein KPI?|Wichtige Steuerungskennzahl|Jahresabschluss|Internes Konto|Prüfbericht|Die Abkürzung steht für Key Performance Indicator.
+Was sind stille Reserven?|Nicht in der Bilanz sichtbare Werte|Bargeld im Tresor|Nicht genehmigte Budgets|Rückstellungen für Steuern|Sie entstehen zum Beispiel, wenn ein Grundstück unter Marktwert in der Bilanz steht.
+Was ist eine aktive Rechnungsabgrenzung?|Zahlung jetzt, Aufwand erst im nächsten Jahr|Aufwand jetzt, Zahlung erst im nächsten Jahr|Ertrag ohne Rechnung|Eine stornierte Rechnung|Typisch ist eine im Voraus bezahlte Versicherung.
+Was macht die Konsolidierung im Konzern?|Sie rechnet interne Geschäfte heraus|Sie addiert nur alle Gewinne|Sie verkauft Töchter|Sie kürzt Budgets|Der Konzern wird so dargestellt, als wäre er ein einziges Unternehmen.
+Was heißt „Management by Exception“?|Eingreifen nur bei Abweichungen|Jeden Schritt selbst prüfen|Ziele gemeinsam vereinbaren|Führen ohne Kennzahlen|Im Rahmen der Toleranz entscheidet das Team selbst.
+Was ist Overhead im Unternehmen?|Kosten, die nicht direkt am Produkt hängen|Gewinn über Plan|Überstunden der Produktion|Zu hoher Lagerbestand|Dazu zählen zum Beispiel Verwaltung und Geschäftsführung.
+Was ist eine Kontierung?|Zuordnung eines Belegs zu Konten|Eröffnung eines Bankkontos|Prüfung durch das Finanzamt|Zählung des Lagers|Dabei wird oft auch die Kostenstelle angegeben.
+Was ist eine Inventur?|Bestandsaufnahme von Vermögen und Schulden|Verkauf von Anlagen|Planung des Budgets|Liste der Mitarbeitenden|Das Ergebnis der Inventur ist das Inventar.
+Was prüft ein Soll-Ist-Vergleich?|Abweichung zwischen Vorgabe und Ergebnis|Unterschied zwischen zwei Banken|Höhe der Steuern|Alter der Forderungen|Spannend ist danach die Frage nach der Ursache.
+Was ist die Hurdle Rate?|Mindestrendite, die eine Investition bringen muss|Höchster erlaubter Rabatt|Zinssatz der EZB|Grenze für Überstunden|Oft orientiert sie sich am WACC plus einem Risikoaufschlag.
+Was gehört zu den Einzelkosten?|Fertigungsmaterial für ein Produkt|Miete der Verwaltung|Gehalt der Geschäftsführung|Versicherung des Gebäudes|Sie lassen sich dem Produkt direkt zurechnen.
 Was sind sprungfixe Kosten?|Fixkosten, die ab einer Menge stufenweise steigen|Kosten, die täglich schwanken|Kosten ohne Beleg|Einmalige Strafzahlungen|Beispiel: eine zusätzliche Schicht oder Halle.
 Was ist Fixkostendegression?|Fixkosten je Stück sinken mit der Menge|Fixkosten steigen mit der Menge|Fixkosten entfallen im Winter|Variable Kosten sinken auf null|Die gesamten Fixkosten bleiben gleich.
 Wie heißt der Unterschied zwischen Sollkosten und Istkosten in der flexiblen Plankostenrechnung?|Verbrauchsabweichung|Beschäftigungsabweichung|Preisabweichung|Mengenrabatt|Die Beschäftigungsabweichung zeigt nicht gedeckte Fixkosten.

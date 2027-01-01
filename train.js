@@ -540,7 +540,7 @@ const Train=(()=>{
     return true;
   }
   async function change(t){
-    if(/^(pz|au)-/.test(t.id))return Coins.change(t);
+    if(/^(pz|au)-/.test(t.id))return Coins.change(t);if(/^sh-/.test(t.id))return Shots.change(t);
     if(t.id!=='fx-file')return;const f=t.files&&t.files[0];t.value='';if(!f)return;const e=sh().e;
     try{const img=await coverFromFile(f,640,.72);if(sh().e!==e)return;readEx();e.img=img;C.body()}catch(x){toast('Das Bild konnte nicht geladen werden.',true)}
   }

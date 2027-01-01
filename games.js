@@ -28,6 +28,7 @@ const Games=(()=>{
     else if(k==='ok'){
       if(W.cur.length<5){toast('Es fehlen noch Buchstaben.',true);return}
       if(W.g.includes(W.cur)){toast('Das hattest du schon.',true);return}
+      if(!GUESS.has(W.cur)&&W.cur!==W.w){toast(`„${W.cur}“ kenne ich nicht. Das kostet keinen Versuch.`,true);return}
       W.g.push(W.cur);W.cur='';const won=W.g.includes(W.w),fin=wdone(W);
       if(!W.free)edit('game:wort',o=>{o.d=W.d;o.w=W.w;o.g=W.g.slice();if(fin){o.n=num(o.n)+1;if(won){o.ok=num(o.ok)+1;o.s=o.l===addDays(W.d,-1)?num(o.s)+1:1;o.l=W.d;o.b=Math.max(num(o.b),o.s)}else o.s=0}});
       if(fin)Learn.count();

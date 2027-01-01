@@ -1,9 +1,10 @@
 'use strict';
 /* Gamecenter (Unterseite von „Mehr“) mit der Wissensrunde: sieben Fragen in einem Fenster, mit klarem Ende.
    Speichert privat über Fit.core: learn = {off, hide, r:{Datum:Runden}}, learn:<Thema> = {q:{Frage:[Stufe,fällig]}, l:Schwierigkeit, s:Serie, a:richtig, n:beantwortet}.
-   Falsches kommt am nächsten Tag wieder, Richtiges in immer größeren Abständen. */
+   Neues geht immer vor. Je Runde kommt höchstens eine zuletzt falsche Frage wieder, frühestens nach drei Tagen.
+   Richtig beantwortete Fragen kommen erst wieder, wenn im Thema nichts Neues mehr übrig ist. */
 const Learn=(()=>{
-  const C=Fit.core,{num,de,rec,edit,F}=C,N=7,GAP=[1,3,7,21,60];
+  const C=Fit.core,{num,de,rec,edit,F}=C,N=7,GAP=[3,30,60,120,240];
   const TOP=[['ge','Geschichte'],['po','Politik'],['ek','Erdkunde'],['na','Natur & Mensch'],['er','Erfindungen & Technik'],['li','Literatur'],['ku','Kunst, Musik & Religion'],['sp','Sprache'],['al','Alltag, Film & Sport'],['wi','Wirtschaft'],['ma','Mathe'],['co','Controlling']];
   // Vor Version 57 lagen diese Themen in einem anderen; der alte Lernstand wird dort mitgelesen
   const OLD={li:'ku',sp:'ku',po:'wi',er:'na'},qOf=t=>Object.assign({},OLD[t]?rec('learn:'+OLD[t]).q:null,rec('learn:'+t).q);
@@ -81,13 +82,13 @@ const Learn=(()=>{
 
   /* ---------- Runde zusammenstellen ---------- */
   const active=()=>{const off=rec('learn').off||[];const l=TOP.map(x=>x[0]).filter(k=>!off.includes(k));return l.length?l:TOP.map(x=>x[0])};
-  function choose(t,used){
-    const o=qOf(t),hid=rec('learn').hide||[],td=today(),l=mix((POOL[t]||[]).filter(q=>!used.has(q.id)&&!hid.includes(q.id)));
-    const due=l.filter(q=>o[q.id]&&o[q.id][1]<=td);
-    if(t==='ma')return calc(t);
-    if(due.length)return due[0];
-    if(t==='co'&&Math.random()<.4)return calc(t);
-    const neu=l.filter(q=>!o[q.id]);
+  const wrong=(t,o=qOf(t))=>{const td=today(),hid=rec('learn').hide||[];return(POOL[t]||[]).filter(q=>o[q.id]&&o[q.id][0]===0&&o[q.id][1]<=td&&!hid.includes(q.id))};
+  const TWIN={c:'d',d:'c',f:'r',r:'f'},twin=q=>q.g?TWIN[q.id[0]]+q.id.slice(1):'';   // dieselbe Tatsache andersherum gefragt
+  function choose(t,used,gs=new Set()){
+    if(t==='ma'||t==='co'&&Math.random()<.4)return calc(t);
+    const o=qOf(t),hid=rec('learn').hide||[],l=mix((POOL[t]||[]).filter(q=>!used.has(q.id)&&!used.has(twin(q))&&!hid.includes(q.id)));
+    const or=(a,f)=>{const b=a.filter(f);return b.length?b:a};
+    const neu=or(or(l.filter(q=>!o[q.id]),q=>!o[twin(q)]),q=>!q.g||!gs.has(q.g));   // möglichst keine Gegenfrage zu Bekanntem, jede Frageart nur einmal je Runde
     if(neu.length){                                              // erst die Art der Frage ziehen, damit große Tabellen nicht alles bestimmen
       const m=new Map();neu.forEach(q=>m.set(q.g,(m.get(q.g)||[]).concat(q)));
       const w=[...m.values()].map(x=>[x,Math.sqrt(x.length)*(x[0].g===''?1.5:1)]);let r=Math.random()*w.reduce((n,x)=>n+x[1],0);
@@ -97,13 +98,14 @@ const Learn=(()=>{
     return l.sort((a,b)=>o[a.id][1]<o[b.id][1]?-1:1)[0]||null;
   }
   function start(only){
-    const a=NAME[only]?[only]:active(),used=new Set(),l=[];
-    let order=mix(a);const d=order.filter(t=>dueN([t])).slice(0,3);order=order.filter(t=>!d.includes(t)).concat(d);   // Themen mit Wiederholungen sicher dabei
+    const a=NAME[only]?[only]:active(),used=new Set(),gs=new Set(),l=[];
+    const put=q=>{if(q.id)used.add(q.id);if(q.g)gs.add(q.g);l.push(Object.assign({},q,{o:mix([q.a].concat(q.yr?years(+q.a):q.pool?mix(q.pool).slice(0,3):q.w))}))};
+    const old=a.flatMap(t=>wrong(t)),one=old.length?pick(old):null;if(one)put(Object.assign({},one,{again:1}));
+    let order=mix(a.length>1&&one?a.filter(t=>t!==one.t):a);
     for(let g=0;l.length<N&&g<60;g++){
       if(!order.length)order=mix(a);
-      const q=choose(order.pop(),used);if(!q||l.some(x=>x.q===q.q))continue;
-      if(q.id)used.add(q.id);
-      l.push(Object.assign({},q,{o:mix([q.a].concat(q.yr?years(+q.a):q.pool?mix(q.pool).slice(0,3):q.w))}));
+      const q=choose(order.pop(),used,gs);if(!q||l.some(x=>x.q===q.q))continue;
+      put(q);
     }
     if($('sheet').hidden)C.open('learn');R={l:mix(l),i:0,sel:null,res:[],only};C.body();C.title('learn');top();
   }
@@ -123,7 +125,7 @@ const Learn=(()=>{
 
   /* ---------- Anzeige ---------- */
   const rounds=n=>{const r=rec('learn').r||{};let s=0;for(let i=0;i<n;i++)s+=num(r[addDays(today(),-i)]);return s};
-  const dueN=a=>{const td=today(),hid=rec('learn').hide||[];return a.reduce((n,t)=>{const o=qOf(t),ids=new Set((POOL[t]||[]).map(q=>q.id));return n+Object.keys(o).filter(k=>ids.has(k)&&!hid.includes(k)&&o[k][1]<=td).length},0)};
+  const dueN=a=>a.reduce((n,t)=>n+wrong(t).length,0);
   const topicsHTML=()=>{const a=active();return `<p class="hint" style="margin:0 0 12px">Diese Themen kommen in der gemischten Runde vor.</p><div class="lqt">${TOP.map(([k,n])=>{const on=a.includes(k);return F('lqt|'+k,n,'chip'+(on?' on':''),`aria-pressed="${on}"`)}).join('')}</div>${F('lqend','Fertig','btn main')}`};
   const roundsTxt=n=>n===1?'eine Runde':n+' Runden';
   /* Gamecenter: Unterseite von „Mehr“. Weitere Spiele kommen als eigene Karte dazu. */
@@ -131,7 +133,7 @@ const Learn=(()=>{
   function page(){
     const h1=rounds(1),w=rounds(14),due=dueN(active());
     setTop('Gamecenter',h1?`Heute ${roundsTxt(h1)} gespielt`:'Heute noch nicht gespielt',{back:from==='fit'?'Heute':'Mehr'});
-    $('view').innerHTML=`<div class="ask"><div class="ah"><span class="ni">${ic('game',22,1.8)}</span><h2>Wissensrunde</h2></div><p>Sieben Fragen quer durch deine Themen, etwa zwei Minuten.${due?` ${due===1?'Eine Frage kommt':due+' Fragen kommen'} zur Wiederholung dran.`:''}</p><div class="ab">${F('lqgo|','Runde starten','abtn main')}${F('lqtop','Themen wählen','abtn')}</div></div>
+    $('view').innerHTML=`<div class="ask"><div class="ah"><span class="ni">${ic('game',22,1.8)}</span><h2>Wissensrunde</h2></div><p>Sieben Fragen quer durch deine Themen, etwa zwei Minuten.${due?' Eine davon hattest du zuletzt falsch.':''}</p><div class="ab">${F('lqgo|','Runde starten','abtn main')}${F('lqtop','Themen wählen','abtn')}</div></div>
       ${Games.tiles()}
       <details class="lqd"><summary>Wissensrunde zu nur einem Thema</summary><div class="lqg">${TOP.map(([k,n])=>{const o=rec('learn:'+k);return F('lqgo|'+k,`<b>${n}</b><small>${num(o.n)>=5?Math.round(num(o.a)/num(o.n)*100)+' % richtig':k==='ma'?'Immer neue Aufgaben':de(POOL[k].length)+' Fragen'}</small>`,'lqc')}).join('')}</div></details>
       <p class="hint" style="margin:18px 2px 0;text-align:center">${w?`In den letzten 14 Tagen: ${roundsTxt(w)}. `:''}Deine Ergebnisse siehst nur du.</p>`;
@@ -148,7 +150,7 @@ const Learn=(()=>{
     }
     const q=R.l[R.i],s=R.sel,done=s!==null,ok=done&&R.res[R.i];
     return `<div class="lqb" role="img" aria-label="Frage ${R.i+1} von ${R.l.length}">${R.l.map((_,i)=>`<i class="${i<R.res.length?R.res[i]?'r':'f':i===R.i?'n':''}"></i>`).join('')}</div>
-      <small class="lqk">${NAME[q.t]}</small><h3 class="lqq">${esc(q.q)}</h3>
+      <small class="lqk">${NAME[q.t]}${q.again?' · noch einmal, zuletzt falsch':''}</small><h3 class="lqq">${esc(q.q)}</h3>
       <div class="lqa">${q.o.map((x,i)=>{const r=x===q.a,c=!done?'':r?' r':i===s?' f':' x';return F('lqa|'+i,`<span>${esc(x)}</span>${done&&(r||i===s)?ic(r?'check':'x',20,2.4):''}`,'lqo'+c,done?`aria-disabled="true"${r?' aria-label="Richtig: '+esc(x)+'"':i===s?' aria-label="Falsch: '+esc(x)+'"':''}`:'')}).join('')}</div>
       ${done?`<div class="lqx" role="status"><b>${ok?'Richtig':'Leider falsch'}</b><p>${esc(q.e)}</p></div><div id="lq-next">${F('lqn',R.i+1<R.l.length?'Weiter':'Ergebnis zeigen','btn main')}</div>${q.id?F('lqh','Diese Frage nicht mehr zeigen','link lqh'):''}`:''}`;
   }

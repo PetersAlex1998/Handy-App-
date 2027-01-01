@@ -11,6 +11,7 @@ more:'<rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" wi
 plus:'<path d="M12 5v14M5 12h14"/>',
 bell:'<path d="M6 16v-5a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 21h4"/>',
 check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+cam:'<path d="M4 8h3.2l1.6-2.5h6.4L16.8 8H20a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9.5A1.5 1.5 0 0 1 4 8z"/><circle cx="12" cy="13.3" r="3.7"/>',
 chevL:'<path d="M15 5l-7 7 7 7"/>',
 chevR:'<path d="M9 5l7 7-7 7"/>',
 flame:'<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 01-10 0c0-2 1-3.2 2-4.2.3 1.5 1 2.2 2 2.2 0-3-1-5 1-8z"/>',
@@ -322,7 +323,7 @@ function renderMore(){
   h+=`<div class="sec"><h2>Speicher</h2></div><div class="card"><b>${mb.toFixed(1).replace('.',',')} MB von etwa 5 MB belegt</b><div class="bar5"><i style="width:${pct}%" class="${pct>70?'hi':''}"></i></div><p class="hint" style="margin:8px 0 0">${pct>70?'Der Speicher wird knapp. Verkleinere die Fotos, sonst kann die App bald nichts mehr speichern.':'Hier zählen die Texte. Die Fotos und Cover liegen im großen Browser-Speicher und belegen diesen Platz nicht.'}</p><button class="btn" data-shrink="1" style="margin-top:8px">Fotos verkleinern</button></div>`;
   h+=`<div class="sec"><h2>Haushalt</h2></div><div class="card"><div class="meta" style="justify-content:center">Für wie viele Personen kochst du normalerweise?</div><div class="stepper"><button data-pers="-1" aria-label="Weniger">${ic('chevL',20,2)}</button><b>${settings.persons} ${settings.persons===1?'Person':'Personen'}</b><button data-pers="1" aria-label="Mehr">${ic('chevR',20,2)}</button></div><p class="hint" style="margin:6px 0 0;text-align:center">Wochenplan, Kochansicht und Einkaufsliste rechnen Rezepte automatisch auf diese Zahl um. Im Rezept selbst trägst du ein, für wie viele Personen es im Kochbuch steht.</p></div>`;
   h+=`<div class="sec"><h2>Datensicherung</h2></div><div class="card">
-    <div class="bk"><span class="bki">${ic('shield',24)}</span><div><b>${backupDue()?'Zeit für eine Sicherung':'Deine Daten sind auf diesem Handy'}</b><div class="meta" style="font-size:13px;margin-top:2px">${lastTxt}. Sichere regelmäßig, damit nichts verloren geht, wenn du das Handy wechselst oder den Browser-Speicher löschst.</div></div></div>
+    <div class="bk"><span class="bki">${ic('shield',24)}</span><div><b>${backupDue()?'Zeit für eine Sicherung':'Deine Daten sind auf diesem Handy'}</b><div class="meta" style="font-size:13px;margin-top:2px">${lastTxt}. Sichere regelmäßig, damit nichts verloren geht, wenn du das Handy wechselst oder den Browser-Speicher löschst.${Shots.days().length?' Die Datei enthält auch deine Fortschrittsbilder, gib sie also nicht weiter.':''}</div></div></div>
     <button class="btn main" data-bdl="1">${ic('down',18)} Sicherung herunterladen</button>
     <button class="btn" data-bcopy="1">${ic('copy',18)} Als Text kopieren</button>
     <button class="btn" data-bfile="1">${ic('up',18)} Sicherung einspielen</button>`;
@@ -341,7 +342,7 @@ function renderMore(){
   if(backupText)h+=`<textarea id="btext" readonly aria-label="Sicherung als Text">${esc(backupText)}</textarea>`;
   h+=`</div>`;
   if(hasLegacy())h+=`<div class="sec"><h2>Ausgeblendet</h2></div><div class="card"><p class="hint" style="margin:0">Aufgaben, Gewohnheiten, Notizen, Projekte und Rückblicke sind ausgeblendet. Deine früheren Einträge bleiben erhalten und stecken in jeder Sicherung.</p></div>`;
-  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 71</p>`;
+  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 73</p>`;
   $('view').innerHTML=h;
 }
 
@@ -1250,6 +1251,7 @@ document.addEventListener('submit',e=>{
   const ps=parseShopText(v);addToShop(ps.name,ps.q,shopUnit(ps),false,'');saveS();render();$('sname').focus({preventScroll:true});
 });
 document.addEventListener('change',e=>{
+  if(e.target.id==='sh-a'||e.target.id==='sh-b'){Shots.change(e.target);return}
   const t=e.target;if(!t.dataset)return;
   if(t.dataset&&t.dataset.kg){Koch.change(t);return}
   if(t.dataset&&t.dataset.sortsel){const k=t.dataset.sortsel;if(k==='sortB'||k==='sortR'){settings[k]=t.value;saveC();render()}return}
