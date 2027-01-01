@@ -18,10 +18,10 @@ const Guide=(()=>{
   const SL={F:'Frühstück',M:'Mittagessen',A:'Abendessen'};
   const SIZE=[[400,'Klein'],[600,'Normal'],[850,'Groß']];
   // Was du zu dieser Mahlzeit in den letzten zwei Wochen am häufigsten hattest
-  function usual(s){
+  function usual(s,min=1){
     const m=new Map(),t=today();
     for(let i=1;i<15;i++)(day(addDays(t,-i)).eat||[]).filter(e=>e.s===s&&(e.a||num(e.k)>=(s==='F'?150:300))).forEach(e=>{const x=m.get(e.n)||{e,c:0};x.c++;m.set(e.n,x)});
-    return[...m.values()].sort((a,b)=>b.c-a.c).slice(0,2).map(x=>x.e);
+    return[...m.values()].filter(x=>x.c>=min).sort((a,b)=>b.c-a.c).slice(0,2).map(x=>x.e);
   }
   const kc=n=>de(Math.round(n/10)*10)+' kcal';
   const B=(a,l,main)=>F(a,l,'abtn'+(main?' main':''));
@@ -125,5 +125,5 @@ const Guide=(()=>{
     if(neu||ms>30*6e4)C.show('today',today());
     else if(view==='fit'&&Sync.viewSafe())render();
   }
-  return{slotFor,asked,has,html,click,hello,line,seen,visible,slotNow,queue};
+  return{slotFor,asked,has,usual,html,click,hello,line,seen,visible,slotNow,queue};
 })();

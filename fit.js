@@ -224,7 +224,7 @@ const Fit=(()=>{
     h+=`<p class="hint" style="margin:22px 2px 0;text-align:center">${statusTxt()}</p>`;
     $('view').innerHTML=h;
   }
-  const dinner=o=>meals.find(m=>m.date===date&&m.slot==='A'&&!(o.eat||[]).some(e=>e.m===m.id));
+  const dinner=o=>o.full||Guide.has(o,'A')?null:meals.find(m=>m.date===date&&m.slot==='A'&&!(o.eat||[]).some(e=>e.m===m.id));
   // Überschrift als Antwort: Was geht heute noch, und passt das geplante Abendessen?
   function dayTop(isT){
     const g=goal().kcal,o=day(date);
@@ -233,7 +233,8 @@ const Fit=(()=>{
     const left=g-Math.round(sum(date).k),pm=dinner(o),r=pm&&pm.rid?recOf(pm.rid):null,n=r?nutOf(r):null,k=n&&n.ok?Math.round(n.pp.k):0;
     const sub=(t,x)=>{$('h1').textContent=t;$('sub').textContent=x;$('sub').hidden=!x};
     if(left<0)sub(`${de(-left)} kcal über dem Ziel.`,'Ein Tag entscheidet nichts. Der Wochenschnitt zählt.');
-    else sub(`Noch ${de(left)} kcal.`+(k&&n.full?k<=left?'\nDein Abendessen passt.':`\nMit Abendessen ${de(k-left)} drüber.`:''),pm?`Heute Abend: ${pm.title}${k?` · ${n.full?'':'mind. '}${de(k)} kcal`:''}`:Guide.line());
+    else if(o.full)sub('Tag geschafft.'+(left<=g*.3?'\nDu bist im Ziel.':''),Guide.line());
+    else sub(`Noch ${de(left)} kcal.`+(k&&n.full?k<=left?'\nDein Abendessen passt.':`\nMit Abendessen ${de(k-left)} drüber.`:''),Guide.line());
   }
   function heroHTML(s,g,link){
     const k=Math.round(s.k),C=364.4,a=g.kcal?clamp(s.k/g.kcal,0,1):0,gr=x=>de(Math.round(x))+' g';
@@ -272,6 +273,30 @@ const Fit=(()=>{
     h+=((o.eat||[]).length?F('full|'+date,o.full?ic('check',16,2.6)+' Tag vollständig':'Das war alles','btn',`aria-pressed="${!!o.full}"`):'')+`</div>`;
     return h;
   }
+  /* Die Mahlzeiten von heute: Gegessenes, Geplantes und was es zu dieser Zeit sonst oft gibt. Alles mit einem Tipp. */
+  function mealCard(o){
+    const h=new Date().getHours(),eat=o.eat||[],got=new Set(eat.map(e=>e.m).filter(Boolean)),NM={F:'Frühstück',M:'Mittagessen',A:'Abendessen'};
+    const line=e=>F('entry|'+e.id,`<span>${esc(e.n)}${SN[e.s]?`<small>${SN[e.s]}</small>`:''}</span><b>${de(Math.round(num(e.k)*num(e.q,1)))}</b><i>${ic('edit',16,2)}</i>`,'eline',`aria-label="${esc(e.n)} ändern"`);
+    const row=(body,act)=>`<div class="mrow">${body}${act}</div>`,plus=(a,l)=>F(a,ic('plus',20,2.4),'mplus',`aria-label="${l}"`);
+    let x='';
+    ['F','M','A'].forEach(s=>{
+      x+=eat.filter(e=>e.s===s).map(line).join('');
+      if(o.full)return;
+      const pl=meals.filter(m=>m.date===date&&m.slot===s&&!got.has(m.id)),done=Guide.has(o,s),now=h>={F:0,M:11,A:16}[s];
+      if(done)return;
+      if(pl.length){x+=pl.map(m=>{const r=m.rid?recOf(m.rid):null,k=r?kcalTxt(r):'';return row(`<button type="button" class="mgo" data-mact="${m.id}"><small>${NM[s]}, geplant</small><b>${esc(r?r.name:m.title)}</b>${k?`<small>${k}</small>`:''}</button>`,now?F('eatplan|'+m.id,'Gegessen','mdo',`aria-label="${esc(r?r.name:m.title)} gegessen"`):`<i>${ic('chevR',18,2)}</i>`)}).join('');return}
+      if(s==='A'&&h<20){x+=row(`<button type="button" class="mgo" data-madd="${date}|A"><small>${NM.A}</small><b>Noch nicht geplant</b></button>`,`<button type="button" class="mdo" data-madd="${date}|A">Planen</button>`);return}
+      if(!now)return;
+      const u=Guide.usual(s,2)[0];
+      x+=u?row(F('gfood|'+s,`<small>${NM[s]} wie üblich?</small><b>${esc(u.n)}</b><small>${de(Math.round(num(u.k)))} kcal</small>`,'mgo',`aria-label="${NM[s]}: etwas anderes eintragen"`),F(`guse|${s}|${u.n}`,'Gegessen','mdo',`aria-label="${esc(u.n)} gegessen"`))
+        :row(F('gfood|'+s,`<small>${NM[s]}</small><b>Noch offen</b>`,'mgo'),plus('gfood|'+s,NM[s]+' eintragen'));
+    });
+    x+=eat.filter(e=>!NM[e.s]).map(line).join('');
+    if(num(o.cola)>0&&prof().colaZero!==true)x+=`<div class="eline"><span>Cola<small>${de(o.cola)} ml</small></span><b>${de(Math.round(num(o.cola)*.42))}</b><i></i></div>`;
+    const end=eat.length&&(o.full||h>=18||Guide.has(o,'A'))?F('full|'+date,o.full?ic('check',16,2.6)+' Tag vollständig':'Das war alles für heute','btn',`aria-pressed="${!!o.full}"`):'';
+    return x?`<div class="card fcard elist"><div class="fh"><b>Deine Mahlzeiten</b></div>${x}${end}</div>`:'';
+  }
+  const habitLine=o=>[`Wasser ${de(num(o.water)/1000,2)} von ${de(waterGoal()/1000,2)} l`,o.cola===0?'keine Cola':'',o.sweet===0?'nichts Süßes':''].filter(Boolean).join(' · ');
   function dayHTML(t,isT){
     const o=day(date),g=goal(),s=sum(date);
     const lbl=date===addDays(t,-1)?'Gestern':new Date(date+'T00:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
@@ -279,8 +304,8 @@ const Fit=(()=>{
     let h=isT?'':`<div class="wk-nav">${back}<b>${lbl}</b>${F('date|1',ic('chevR',20,2),'','aria-label="Tag vor"')}</div>`;
     h+=heroHTML(s,g,isT);
     if(isT){
-      if((o.eat||[]).length)h+=`<div class="card fcard elist"><div class="fh"><b>Heute gegessen</b></div>${o.eat.map(e=>F('entry|'+e.id,`<span>${esc(e.n)}${SN[e.s]?`<small>${SN[e.s]}</small>`:''}</span><b>${de(Math.round(num(e.k)*num(e.q,1)))}</b><i>${ic('edit',16,2)}</i>`,'eline',`aria-label="${esc(e.n)} ändern"`)).join('')}${F('full|'+date,o.full?ic('check',16,2.6)+' Tag vollständig':'Das war alles für heute','btn',`aria-pressed="${!!o.full}"`)}</div>`;
-      h+=weekCard(t)+tiles(t)+F('seg|streak',`<span>Gewohnheiten<small>Wasser, Cola, Süßes und deine Serien</small></span><i>${ic('chevR',18,2)}</i>`,'lqrow')+Learn.row()+F('date|-1',ic('chevL',16,2)+' Gestern nachtragen','link yback');
+      h+=mealCard(o)+weekCard(t)+tiles(t)+F('seg|streak',`<span>Gewohnheiten<small>${habitLine(o)}</small></span><i>${ic('chevR',18,2)}</i>`,'lqrow')+Learn.row();
+      h+=F('date|-1',ic('chevL',16,2)+' Gestern nachtragen','link yback');
       return h;
     }
     h+=Train.quickHTML()+Train.restHTML();
