@@ -33,7 +33,7 @@ const Train=(()=>{
 
   /* ---------- Plan ---------- */
   const progOf=p=>p.prg?rec('prog:'+p.prg):{};
-  const wkOf=(o,d)=>clamp(Math.floor(Math.round((new Date(monday(d)+'T12:00')-new Date(o.from+'T12:00'))/864e5)/7)+1,1,o.weeks);
+  const wkOf=(o,d)=>clamp(Math.floor(Math.round((new Date(monday(d)+'T12:00')-new Date(o.from+'T12:00'))/864e5)/7)+1-Coins.lostWeeks(o,monday(d)),1,o.weeks);
   /* Einheit eines Trainingsplans für einen Tag: Woche, Sätze dieser Woche, Abschnitte der Ausdauereinheit */
   function at(p,d){
     const o=progOf(p);if(!o.from)return p;const wk=wkOf(o,d);
@@ -46,9 +46,14 @@ const Train=(()=>{
   const lead=p=>exOf(p.segs?SPORT[p.sp].ex:((p.list||[])[0]||{}).ex),plev=p=>wxLev(p.segs?[lead(p)]:(p.list||[]).map(i=>exOf(i.ex)));
   const plans=()=>list('plan:').map(([id,p])=>at(Object.assign({},p,{id}),today())).sort((a,b)=>num(a.id)-num(b.id));
   const daysAt=(o,d)=>{let r=[];(o.hist||[]).forEach(([f,l])=>{if(f<=d)r=l});return r};      // was an diesem Tag galt, auch wenn der Plan später geändert wurde
-  const planned=(d,all)=>(all||list('plan:',true)).filter(([,p])=>daysAt(p,d).includes(dowIdx(d))).map(([id,p])=>at(Object.assign({},p,{id}),d));
+  // Nach einer Auszeit endet ein Trainingsplan später als ursprünglich eingetragen
+  function dAt(p,d){
+    const o=p.prg&&p.end?progOf(p):{};if(!o.from||o.del)return daysAt(p,d);const e=Coins.endOf(o);if(e===p.end)return daysAt(p,d);
+    return d>=e?[]:daysAt({hist:(p.hist||[]).filter(h=>h[0]!==p.end||h[1].length)},d);
+  }
+  const planned=(d,all)=>Coins.trainOff(d)?[]:(all||list('plan:',true)).filter(([,p])=>dAt(p,d).includes(dowIdx(d))).map(([id,p])=>at(Object.assign({},p,{id}),d));
   const setDays=(o,l)=>{const t=today();o.hist=(o.hist||[]).filter(h=>h[0]!==t&&(h[0]<t||!l.length||h[0]!==o.end)).concat([[t,l.slice().sort()]],l.length&&o.end>t?[[o.end,[]]]:[])};
-  const nowDays=p=>{const f=((p.hist||[])[0]||[])[0]||'';return daysAt(p,f>today()?f:today())};      // auch bei einem Plan, der erst nächste Woche beginnt
+  const nowDays=p=>{const f=((p.hist||[])[0]||[])[0]||'';return dAt(p,f>today()?f:today())};      // auch bei einem Plan, der erst nächste Woche beginnt
   const doneOf=(d,id)=>(day(d).move||[]).find(m=>m.p!==undefined&&String(m.p)===String(id));
   function week(mon){
     const all=list('plan:',true),ds=[...Array(7)].map((_,i)=>addDays(mon,i));
@@ -72,13 +77,13 @@ const Train=(()=>{
      6 gute Tage je Joker heißt: Ein Ausrutscher pro Woche ist dauerhaft möglich. */
   const DAYC={start:1,every:6,max:3,back:1},WEEKC={start:1,every:3,max:2},STEPS=[3,7,14,21,30,50,75,100,150,200,300,365,500,730,1000];
   function sim(units,c){
-    let n=0,best=0,j=c.start,p=0,ms=0;const mark={};
+    let n=0,best=0,j=c.start,p=0,ms=0;const mark={},up=[];
     units.forEach(({k,s})=>{
-      if(s==='g'){if(c.back&&ms>=2&&best>0&&j<c.max)j++;ms=0;n++;best=Math.max(best,n);if(j<c.max&&++p>=c.every){p=0;j++}mark[k]='g'}
+      if(s==='g'){if(c.back&&ms>=2&&best>0&&j<c.max)j++;ms=0;n++;up.push([k,n]);best=Math.max(best,n);if(j<c.max&&++p>=c.every){p=0;j++}mark[k]='g'}
       else if(s==='b'||s==='m'){ms++;if(n>0&&j>0){j--;mark[k]='j'}else{if(n>0)mark[k]='x';else mark[k]=s;n=0}}
       else mark[k]=s;
     });
-    return{n,best,j,p,mark,c,next:STEPS.find(x=>x>n)||n+365};
+    return{n,best,j,p,mark,up,c,next:STEPS.find(x=>x>n)||n+365};
   }
   const own=()=>list('habit:').map(([id,h])=>({k:'h:'+id,id,n:h.n,h}));
   const BASE=[
@@ -89,7 +94,9 @@ const Train=(()=>{
     {k:'open',n:'App geöffnet',s:d=>rec('opn:'+d).at?'g':'m'},
     {k:'move',n:'Bewegt',s:d=>(day(d).move||[]).length||mini(d,'move')?'g':'m'}];
   const mini=(d,k)=>!!(day(d).mini||{})[k];
-  const habits=()=>BASE.concat(own().map(o=>Object.assign(o,{s:d=>!daysAt(o.h,d).includes(dowIdx(d))?'off':(day(d).h||{})[o.id]||mini(d,o.k)?'g':'m'})));
+  // In einer Auszeit zählt nur, was gut lief. Alles andere ist frei und kostet keinen Joker.
+  const habits=()=>BASE.map(b=>Object.assign({},b,{s:spare(b.s)})).concat(own().map(o=>Object.assign(o,{s:spare(d=>!daysAt(o.h,d).includes(dowIdx(d))?'off':(day(d).h||{})[o.id]||mini(d,o.k)?'g':'m')})));
+  const spare=f=>d=>{const s=f(d);return s!=='g'&&Coins.off(d)?'off':s};
   function stat(h){
     const t=today(),y=addDays(t,-1);let d=(h.k==='open'?list('opn:').map(x=>x[0]).sort():dates()).find(x=>{const s=h.s(x);return s==='g'||s==='b'});
     const u=[];
@@ -146,7 +153,7 @@ const Train=(()=>{
   const step=(t,p,b,ico='star')=>`<div class="nudge next fstep"><div class="nh"><span class="ni">${ic(ico,18,2)}</span><b>${t}</b></div><p>${p}</p><div class="na">${b}</div></div>`;
   const revWeek=()=>{const t=today(),i=dowIdx(t);return i===6?monday(t):i<=1?addDays(monday(t),-7):''};   // Sonntag bis Dienstag
   function focusCard(){                                    // immer nur ein Hinweis auf einmal
-    const t=today(),fs=focus(),hid=k=>(C.snz(k)||'')>t;
+    const t=today(),fs=focus(),hid=k=>(C.snz(k)||'')>t;if(Coins.off(t))return'';
     if(!fs.length)return hid('setup')?'':step('Fang klein an',`Such dir höchstens zwei Dinge aus, die dir gerade wichtig sind. Alles andere darf warten. Mein Vorschlag: keine Cola und Essen eintragen.`,F('focus','Einrichten','nbtn main')+F('snz|setup|3','Später','nbtn'));
     for(const i of fs){
       const h=hab(i.id),y=addDays(t,-1),z=addDays(t,-2);
@@ -156,7 +163,7 @@ const Train=(()=>{
     const w=revWeek();
     if(w&&fs.some(i=>i.from<=addDays(w,3))&&!rec('rev:'+w).at&&!hid('rev'))return step('Dein Wochenrückblick','Zwei Minuten: Was lief gut, was war im Weg und was machst du dir nächste Woche leichter?',F('review|'+w,'Los geht’s','nbtn main')+F('snz|rev|1','Später','nbtn'),'chart');
     for(const i of fs){
-      if(since(i.since||i.from)<21||hid('lv:'+i.id))continue;
+      if(since(i.since||i.from)<21||hid('lv:'+i.id)||[...Array(21)].some((_,n)=>Coins.off(addDays(t,-n-1))))continue;
       const h=hab(i.id),l=ladder(i.id),n=lvl(i),p=perWeek(i.id),no=F('snz|lv:'+i.id+'|7','Noch so lassen','nbtn');
       if(p>=l[n]-.34&&l[n+1])return step('Bereit für die nächste Stufe?',`„${esc(h.n)}“ klappt seit drei Wochen. Der nächste kleine Schritt: <b>${l[n+1]} statt ${l[n]} Tage</b> pro Woche.`,F(`lvl|${i.id}|1`,'Eine Stufe weiter','nbtn main')+no);
       if(p<l[n]*.6&&n>0)return step('Eine Stufe kleiner?',`„${esc(h.n)}“ ist gerade zu viel. Mit <b>${l[n-1]} Tagen</b> pro Woche bleibst du dran, und das ist wichtiger als das Tempo.`,F(`lvl|${i.id}|-1`,'Kleiner machen','nbtn main')+no);
@@ -533,8 +540,9 @@ const Train=(()=>{
     return true;
   }
   async function change(t){
+    if(/^(pz|au)-/.test(t.id))return Coins.change(t);
     if(t.id!=='fx-file')return;const f=t.files&&t.files[0];t.value='';if(!f)return;const e=sh().e;
     try{const img=await coverFromFile(f,640,.72);if(sh().e!==e)return;readEx();e.img=img;C.body()}catch(x){toast('Das Bild konnte nicht geladen werden.',true)}
   }
-  return{click,input,change,submit,body,closed,TITLE,renderRun,todayHTML,quickHTML,pathHTML,X:{early,exOf,allEx,pic,amt,plural,WD,WDL,plans,week,missed,daysAt,nowDays,setDays,est,jok,past,monday,progOf,wkOf,at,pmin,ready,psub,lead,plev,segBar,segRows,toKm,kmTxt,paceTxt,secs,clock,itTxt},running:()=>view==='train',focusCard,restHTML,focus,habits,isFocus,planned,doneOf,getRun,est,around,sim,stat:statOf,weekStat};
+  return{click,input,change,submit,body,closed,TITLE,renderRun,todayHTML,quickHTML,pathHTML,X:{calendar,early,exOf,allEx,pic,amt,plural,WD,WDL,plans,week,missed,daysAt,nowDays,setDays,est,jok,past,monday,progOf,wkOf,at,pmin,ready,psub,lead,plev,segBar,segRows,toKm,kmTxt,paceTxt,secs,clock,itTxt},running:()=>view==='train',focusCard,restHTML,focus,habits,isFocus,planned,doneOf,getRun,est,around,sim,stat:statOf,weekStat};
 })();
