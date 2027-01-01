@@ -1,0 +1,6 @@
+const {chromium}=require('playwright'),fs=require('fs');(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage();p.on('pageerror',e=>console.log(e.message));await p.goto('http://localhost:8781/work/r2.html');await p.waitForFunction('window.ready',null,{timeout:30000});
+const sv=async(n,...a)=>{const u=await p.evaluate(a=>shot(...a),a);fs.writeFileSync('bd/'+n+'.png',Buffer.from(u.split(',')[1],'base64'))};
+const T={Brust:[-18,1.235,.27,{chest:1}],'Rücken':[193,1.2,.34,{lats:1,traps:1,rhomb:1}],Beine:[14,.6,.44,{quads:1,add:1,hams:1,calf:1,shin:1}],'Gesäß':[196,.84,.27,{glute:1}],Schultern:[-20,1.3,.26,{fdelt:1,sdelt:1,rdelt:1}],Arme:[-38,1.13,.33,{biceps:1,triceps:1,fore:1}],Core:[-14,1.06,.25,{abs:1,obl:1}]};
+if(process.argv[2]==='t')for(const k in T)await sv('t-'+k,1120,880,T[k][0],T[k][1],T[k][2],T[k][3]);
+else{const az=process.argv[2]==='f'?0:180,v=process.argv[2];await sv(v+'-base',880,1900,az,.862,.885,{});for(const k of ["chest","lats","traps","rhomb","lower","fdelt","sdelt","rdelt","biceps","triceps","fore","abs","obl","hipf","glute","quads","hams","add","calf","shin"])await sv(v+'-'+k,880,1900,az,.862,.885,{[k]:1})}
+await b.close()})()

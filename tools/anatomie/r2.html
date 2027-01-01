@@ -1,0 +1,66 @@
+<!doctype html><script type="importmap">{"imports":{"three":"/nm/package/build/three.module.js"}}</script><body style="margin:0"><script type="module">
+import * as T from 'three';
+const B=async(f,C)=>new C(await(await fetch('/work/'+f)).arrayBuffer());
+const [p,n,i,c,a,cats]=[await B('mp.bin',Float32Array),await B('mn.bin',Float32Array),await B('mi.bin',Uint32Array),await B('mc.bin',Uint8Array),await B('ma.bin',Float32Array),await(await fetch('/work/cats.json')).json()];
+const [ji,jw,J,BN]=[await B('mj.bin',Uint8Array),await B('mw.bin',Float32Array),await(await fetch('/work/joints.json')).json(),await(await fetch('/work/bones.json')).json()];
+const g=new T.BufferGeometry();g.setAttribute('skinIndex',new T.BufferAttribute(ji,4));g.setAttribute('skinWeight',new T.BufferAttribute(jw,4));g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('normal',new T.BufferAttribute(n,3));g.setAttribute('acr',new T.BufferAttribute(a,2));g.setAttribute('cat',new T.BufferAttribute(new Float32Array(c),1));g.setIndex(new T.BufferAttribute(i,1));
+const R=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});document.body.append(R.domElement);R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.05;
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+const hl={value:new Float32Array(32)},mode={value:0};
+const mat=new T.MeshStandardMaterial({roughness:.55,metalness:.0,side:T.DoubleSide});
+mat.onBeforeCompile=s=>{s.uniforms.hl=hl;s.vertexShader='attribute vec2 acr;attribute float cat;varying vec2 vA;varying float vC;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvA=acr;vC=cat;');
+s.fragmentShader=`varying vec2 vA;varying float vC;uniform float hl[32];
+float h1(float x){return fract(sin(x*127.1)*43758.5453);}float ns(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h1(i),h1(i+1.),f);}
+float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+float fib(vec2 a){float w=(n2(a*vec2(60.,25.))-.5)*.006;float x=a.x+w;float w1=1.-smoothstep(.35,1.1,fwidth(x)*520.),w2=1.-smoothstep(.35,1.1,fwidth(x)*1100.),w3=1.-smoothstep(.35,1.1,fwidth(x)*210.);return .5+.5*w1*(n2(vec2(x*520.,a.y*9.))-.5)+.3*w2*(n2(vec2(x*1100.,a.y*14.))-.5)+.45*w3*(n2(vec2(x*210.,a.y*6.))-.5);}
+`+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+int k=int(vC+.5);if(k==1&&hl[4]>.75&&hl[1]<.1)discard;float f=fib(vA);float mu=k<21?1.:0.;float lv=hl[k];vec3 base=mix(vec3(.17,.175,.19),vec3(.43,.44,.46),smoothstep(.25,.75,f));
+if(k==21)base=vec3(.60,.60,.60)*(.85+.3*f);if(k==22)base=vec3(.56,.555,.54);if(k==23)base=vec3(.58);
+vec3 red=mix(vec3(.50,.07,.035),vec3(.93,.30,.17),smoothstep(.25,.75,f));vec3 red2=mix(vec3(.62,.34,.24),vec3(.95,.66,.50),smoothstep(.25,.75,f));
+diffuseColor.rgb=lv>.75?red:lv>.2?red2:base;`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+if(k<21){float d=f*.0011;vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);vec3 r1=cross(dy,normal),r2=cross(normal,dx);float det=dot(dx,r1);vec3 gr=sign(det)*(dFdx(d)*r1+dFdy(d)*r2);normal=normalize(abs(det)*normal-gr);}`)};
+const S=new T.Scene(),M=new T.SkinnedMesh(g,mat);const bones=BN.map(()=>{const b=new T.Bone();b.matrixAutoUpdate=b.matrixWorldAutoUpdate=false;return b});M.bind(new T.Skeleton(bones,BN.map(()=>new T.Matrix4())),new T.Matrix4());bones.forEach(b=>S.add(b));const Pr=new T.Group();S.add(Pr);M.castShadow=M.receiveShadow=true;M.frustumCulled=false;S.add(M);
+const L=(c,i,x,y,z,sh)=>{const l=new T.DirectionalLight(c,i);l.position.set(x,y,z);if(sh){l.castShadow=true;l.shadow.mapSize.set(4096,4096);Object.assign(l.shadow.camera,{left:-1.2,right:1.2,top:1.2,bottom:-1.2,near:.1,far:8});l.shadow.bias=-.0004;l.shadow.normalBias=.002}S.add(l);S.add(l.target);return l};
+S.add(new T.HemisphereLight(0xffffff,0x3a4054,1.1));
+const K=[L(0xfff4ea,3.2,-1.6,2.2,2.6,1),L(0xbfd0ff,1.1,2.4,.6,1.6),L(0xffffff,2.2,.6,1.8,-2.8)],K0=K.map(l=>l.position.clone());
+window.shot=(w,h,az,cy,half,H,cx=0,el=0)=>{R.setPixelRatio(1);R.setSize(w,h);const cam=new T.PerspectiveCamera(20,w/h,.1,30),D=half/Math.tan(10*Math.PI/180),A=az*Math.PI/180,E=el*Math.PI/180;const rt=new T.Vector3(Math.cos(A),0,-Math.sin(A)).multiplyScalar(cx);
+cam.position.set(Math.sin(A)*Math.cos(E)*D,cy+Math.sin(E)*D,Math.cos(A)*Math.cos(E)*D).add(rt);cam.lookAt(rt.x,cy,rt.z);K.forEach((l,q)=>{l.position.copy(K0[q]).applyAxisAngle(new T.Vector3(0,1,0),A).add(new T.Vector3(0,1,0));l.target.position.set(0,1,0)});
+hl.value.fill(0);for(const k in H)hl.value[cats.indexOf(k)]=H[k];R.render(S,cam);return R.domElement.toDataURL('image/png')};
+const D2=Math.PI/180,v3=a=>new T.Vector3(...a),dirA=(t,b)=>new T.Vector3(Math.sin(b*D2),-Math.sin(t*D2)*Math.cos(b*D2),Math.cos(t*D2)*Math.cos(b*D2)),angOf=d=>Math.atan2(-d.y,d.z)/D2;
+const X=new T.Vector3(1,0,0),rx=a=>new T.Quaternion().setFromAxisAngle(X,a*D2),j=k=>v3(J[k]);
+// q: Drehung, p0: Gelenk in Ruhe, p1: Gelenk in der Haltung
+const mk=(q,p0,p1)=>new T.Matrix4().makeTranslation(p1.x,p1.y,p1.z).multiply(new T.Matrix4().makeRotationFromQuaternion(q)).multiply(new T.Matrix4().makeTranslation(-p0.x,-p0.y,-p0.z)),ap=(m,p)=>p.clone().applyMatrix4(m);
+window.pose=o=>{ // o:{pel,lum,che,hea, l:{ua,ub,fa,fb,pro,hand,grip,th,tb,sh,ft,toe}, r:{…}}
+ const m={},hipc=j('lhip').setX(0),R0=a=>rx(a+90);
+ m.pelvis=mk(R0(o.pel),hipc,hipc);const l5=j('l5');m.lumbar=mk(R0(o.lum),l5,ap(m.pelvis,l5));const t12=j('t12');m.chest=mk(R0(o.che),t12,ap(m.lumbar,t12));const c7=j('c7');m.neck=mk(R0((o.che+o.hea)/2),c7,ap(m.chest,c7));const c1=j('c1');m.head=mk(R0(o.hea),c1,ap(m.neck,c1));
+ const grips=[];
+ for(const s of 'lr'){const g=o[s],sg=s==='l'?1:-1,seg=(a,b,t,bt)=>{const r=j(b).sub(j(a)),d=rx(t-angOf(r)),c=r.clone().applyQuaternion(d).normalize(),z=dirA(t,bt*sg);return new T.Quaternion().setFromUnitVectors(c,z).multiply(d)},tw=(q,a,b,deg)=>q.clone().multiply(new T.Quaternion().setFromAxisAngle(j(b).sub(j(a)).normalize(),deg*D2*-sg));
+  const ud=dirA(g.ua,g.ub*sg),up=new T.Vector3(0,1,0).applyQuaternion(R0(o.che)),u=Math.max(0,ud.dot(up));
+  const sc=j(s+'sc'),cq=R0(o.che).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),sg*(u*26+(g.el||0))*D2));m[s+'clav']=mk(cq,sc,ap(m.chest,sc));
+  const sh=j(s+'sho');let q=seg(s+'sho',s+'elb',g.ua,g.ub);m[s+'uarm']=mk(tw(q,s+'sho',s+'elb',g.pro*45),sh,ap(m[s+'clav'],sh));
+  const el=j(s+'elb');q=seg(s+'elb',s+'wri',g.fa,g.fb);m[s+'fore']=mk(tw(q,s+'elb',s+'wri',g.pro*105),el,ap(m[s+'uarm'],el));
+  const wr=j(s+'wri');let hq;if(g.hand===undefined)hq=tw(q,s+'elb',s+'wri',g.pro*170);else hq=tw(seg(s+'wri',s+'mcp',g.hand,g.hb||0),s+'wri',s+'mcp',g.pro*175);m[s+'hand']=mk(hq,wr,ap(m[s+'fore'],wr));
+  const mc=j(s+'mcp'),f1=hq.clone().multiply(rx(-(g.grip||0)*78)),pi=j(s+'pip');m[s+'f1']=mk(f1,mc,ap(m[s+'hand'],mc));m[s+'f2']=mk(f1.clone().multiply(rx(-(g.grip||0)*95)),pi,ap(m[s+'f1'],pi));
+  {const g0=ap(m[s+'hand'],mc.clone().add(new T.Vector3(0,.0,.026)));g0.q=hq.clone();grips.push(g0)}
+  const hp=j(s+'hip');q=seg(s+'hip',s+'knee',g.th,g.tb);m[s+'thigh']=mk(q,hp,ap(m.pelvis,hp));const kn=j(s+'knee');q=seg(s+'knee',s+'ank',g.sh,g.sb??g.tb*.3);m[s+'shin']=mk(q,kn,ap(m[s+'thigh'],kn));
+  const an=j(s+'ank');m[s+'foot']=mk(rx(g.ft),an,ap(m[s+'shin'],an));const mt=j(s+'mtp');m[s+'toe']=mk(rx(g.toe??g.ft),mt,ap(m[s+'foot'],mt))}
+ // tiefster Punkt und Umriss aus einer Stichprobe
+ let lo=[9,9,9],hi=[-9,-9,-9];const E=BN.map(b=>m[b].elements);for(let k=0;k<p.length/3;k+=61){const q=[0,0,0];for(let w=0;w<4;w++){const W=jw[k*4+w];if(!W)continue;const e=E[ji[k*4+w]],x=p[k*3],y=p[k*3+1],z=p[k*3+2];for(let d=0;d<3;d++)q[d]+=W*(e[d]*x+e[4+d]*y+e[8+d]*z+e[12+d])}for(let d=0;d<3;d++){lo[d]=Math.min(lo[d],q[d]);hi[d]=Math.max(hi[d],q[d])}}
+ const key={H:grips[0].clone().add(grips[1]).multiplyScalar(.5),P:ap(m.pelvis,hipc),F:ap(m.lfoot,j('lmtp')),G:ap(m.rfoot,j('rmtp')),S:ap(m.chest,t12)};
+ return {m,lo,hi,key,grips}};
+window.setPose=(P0,dy,dz)=>{const t=new T.Matrix4().makeTranslation(0,dy,dz);BN.forEach((b,i)=>{bones[i].matrixWorld.copy(t).multiply(P0.m[b])})};
+// Geräte
+const mt=(c,r,me)=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:me}),iron=mt(0x7d88ad,.45,.2),chrome=mt(0xb9c0d0,.3,.7),pad=mt(0x56618a,.85,0);
+const cyl=(r,l,mm,ax,x,y,z)=>{const c=new T.Mesh(new T.CylinderGeometry(r,r,l,40),mm);if(ax==='x')c.rotation.z=Math.PI/2;if(ax==='z')c.rotation.x=Math.PI/2;c.position.set(x,y,z);c.castShadow=c.receiveShadow=true;return c},box=(w,h,d,mm,x,y,z)=>{const c=new T.Mesh(new T.BoxGeometry(w,h,d),mm);c.position.set(x,y,z);c.castShadow=c.receiveShadow=true;return c};
+window.props=(kind,gr,extra)=>{Pr.clear();
+ if(kind==='hantel')for(const g of gr){const d=new T.Group(),ax='x';d.add(cyl(.013,.15,chrome,ax,0,0,0));for(const s of[-1,1])d.add(cyl(.052,.045,iron,ax,ax==='x'?s*.085:0,0,ax==='z'?s*.085:0));d.position.copy(g);if(g.q)d.quaternion.copy(g.q);Pr.add(d)}
+ if(kind==='lang'){const c=gr[0].clone().add(gr[1]).multiplyScalar(.5);Pr.add(cyl(.014,1.7,chrome,'x',0,c.y,c.z));for(const s of[-1,1]){Pr.add(cyl(.17,.03,iron,'x',s*.66,c.y,c.z));Pr.add(cyl(.12,.03,iron,'x',s*.70,c.y,c.z))}}
+ if(kind==='stange'){const c=gr[0].clone().add(gr[1]).multiplyScalar(.5);Pr.add(cyl(.016,1.5,chrome,'x',0,c.y,c.z))}
+ if(extra.bank){const[y,z0,z1]=extra.bank;Pr.add(box(.3,.07,z1-z0,pad,0,y-.035,(z0+z1)/2));for(const z of[z0+.15,z1-.15])Pr.add(box(.05,y-.07,.05,iron,0,(y-.07)/2,z))}
+ if(extra.wand!==undefined)Pr.add(box(1.5,2.1,.03,pad,0,1.05,extra.wand))};
+const floor=new T.Mesh(new T.PlaneGeometry(12,12),new T.ShadowMaterial({opacity:.38}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.visible=false;S.add(floor);
+window.fl=v=>{floor.visible=v};
+window.cam3=(w,h,az,el,cx,cy,cz,half,H)=>{R.setPixelRatio(1);R.setSize(w,h);const f=14,cam=new T.PerspectiveCamera(f*2,w/h,.1,40),D=half/Math.tan(f*D2),A=az*D2,E2=el*D2;cam.position.set(cx+Math.sin(A)*Math.cos(E2)*D,cy+Math.sin(E2)*D,cz+Math.cos(A)*Math.cos(E2)*D);cam.lookAt(cx,cy,cz);K.forEach((l,q)=>{l.position.copy(K0[q]).applyAxisAngle(new T.Vector3(0,1,0),A).add(new T.Vector3(cx,1,cz));l.target.position.set(cx,.6,cz)});
+hl.value.fill(0);for(const k in H)hl.value[cats.indexOf(k)]=H[k];R.render(S,cam);return R.domElement.toDataURL('image/png')};
+BN.forEach((b,i)=>bones[i].matrixWorld.identity());window.BN=BN;window.ready=1;
+</script>

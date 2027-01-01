@@ -246,7 +246,7 @@ const Fit=(()=>{
   }
   function tiles(t){
     const pl=Train.planned(t).filter(p=>!p.del),op=pl.find(p=>!Train.doneOf(t,p.id)),run=Train.getRun(),w=Train.X.week(addDays(t,-dowIdx(t)));let v,x;
-    if(run)[v,x]=['Läuft',run.n+', hier weiter'];
+    if(run)[v,x]=['Läuft',run.n];
     else if(op)[v,x]=[(op.list||[]).length?Train.est(op.list)+' Min.':'Heute','Heute: '+op.n];
     else if(pl.length)[v,x]=['Geschafft',pl[0].n];
     else{
@@ -256,7 +256,7 @@ const Fit=(()=>{
     const tr=trend().filter(z=>z.d>=addDays(t,-90)),l=trend().pop(),dw=week(t).dw;let sp='';
     if(tr.length>1){const a=Math.min(...tr.map(z=>z.t)),z1=Math.max(...tr.map(z=>z.t)),d0=+new Date(tr[0].d),d1=+new Date(tr[tr.length-1].d);
       sp=`<svg viewBox="0 0 140 36" fill="none" aria-hidden="true"><polyline points="${tr.map(z=>r1(4+(+new Date(z.d)-d0)/(d1-d0)*132)+','+r1(z1-a<.05?18:5+(z1-z.t)/(z1-a)*26)).join(' ')}"/></svg>`}
-    return `<div class="tl2">${F(run?'resume':'seg|train',`<b>Training</b><strong>${v}</strong><small>${esc(x)}</small><span class="wk7">${w.days.map(q=>`<i class="${q.done.length?'g':q.plan.length?'p':''}"></i>`).join('')}</span>`,'tt blue',run?'':'aria-label="Training öffnen"')}${F('seg|weight',`<b>Gewicht</b><strong>${l?de(l.t,1)+' kg':'–'}</strong><small>${!l?'Noch kein Eintrag':dw===null?'Trend':(dw>0?'+':dw<0?'−':'±')+de(Math.abs(dw),1)+' kg in 7 Tagen'}</small>${sp}`,'tt green','aria-label="Gewicht öffnen"')}</div>`;
+    return `<div class="tl2">${F('seg|train',`<b>Training</b><strong>${v}</strong><small>${esc(x)}</small><span class="wk7">${w.days.map(q=>`<i class="${q.done.length?'g':q.plan.length?'p':''}"></i>`).join('')}</span>`,'tt blue','aria-label="Training öffnen"')}${F('seg|weight',`<b>Gewicht</b><strong>${l?de(l.t,1)+' kg':'–'}</strong><small>${!l?'Noch kein Eintrag':dw===null?'Trend':(dw>0?'+':dw<0?'−':'±')+de(Math.abs(dw),1)+' kg in 7 Tagen'}</small>${sp}`,'tt green','aria-label="Gewicht öffnen"')}</div>`;
   }
   function eatCard(isT){
     const o=day(date),g=goal(),s=sum(date),p=prof(),rest=g.kcal-s.k;let h='';

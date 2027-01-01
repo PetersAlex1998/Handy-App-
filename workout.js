@@ -1,8 +1,8 @@
 'use strict';
-/* Übungssammlung mit selbst gezeichneten Figuren. Reine Daten und Zeichnen, keine Logik der App.
+/* Übungssammlung mit Haltungen und Muskeln. Reine Daten und Bilder, keine Logik der App.
    Eine Haltung besteht nur aus Winkeln in Grad (0 = rechts, 90 = unten, 180 = links, -90 = oben):
    [Rumpf, Oberarm, Unterarm, Oberschenkel, Unterschenkel, 2. Oberschenkel, 2. Unterschenkel, 2. Oberarm, 2. Unterarm]
-   Mit zwei Haltungen bewegt sich die Figur dazwischen. c = Krümmung des Rückens, a = fester Punkt (F Fuß, H Hand, P Hüfte). */
+   Aus den Haltungen sind die 3D-Bilder in img/ex und img/th gerechnet (Werkzeuge in tools/anatomie). c = Krümmung des Rückens, a = fester Punkt (F Fuß, H Hand, P Hüfte). */
 const WX_GROUPS=['Beine','Brust','Rücken','Schultern','Arme','Core','Dehnen','Cardio'];
 const WX=[
  {id:'squat',n:'Kniebeuge',g:'Beine',m:'r',s:3,v:12,r:60,p:[[-90,0,0,90,90],[-62,0,0,12,112]],t:'Füße schulterbreit. Po nach hinten schieben, Rücken gerade, Knie zeigen über die Zehen. Über die Fersen hochdrücken.'},
@@ -24,6 +24,21 @@ const WX=[
  {id:'crunch',n:'Crunch',g:'Core',m:'r',s:3,v:15,r:45,a:'P',p:[[180,-15,-15,-55,55],[213,-12,-12,-55,55]],t:'Schulterblätter vom Boden lösen, der untere Rücken bleibt liegen. Nicht am Nacken ziehen.'},
  {id:'deadbug',n:'Käfer (Dead Bug)',g:'Core',m:'r',s:3,v:10,r:45,a:'P',p:[[180,-90,-90,-90,0,-90,0,-90,-90],[180,-90,-90,-90,0,-12,-12,200,200]],t:'Unteren Rücken in den Boden drücken. Gegenüberliegenden Arm und Bein langsam ausstrecken. Seiten abwechseln.'},
  {id:'climber',n:'Bergsteiger',g:'Core',m:'t',s:3,v:30,r:45,a:'H',p:[[-22,90,90,158,158,35,150],[-22,90,90,35,150,158,158]],t:'Aus dem hohen Stütz abwechselnd die Knie zügig zur Brust ziehen. Schultern bleiben über den Händen.'},
+ {id:'bbsquat',n:'Kniebeuge mit Langhantel',g:'Beine',m:'r',s:3,v:8,r:120,prop:'lang',p:[[-90,125,-80,90,90],[-60,152,-52,10,112]],t:'Stange auf dem oberen Rücken, Bauch fest. Kontrolliert absenken, Knie folgen den Zehen. Schweres Gewicht nur mit Ablage.'},
+ {id:'deadlift',n:'Kreuzheben',g:'Rücken',m:'r',s:3,v:6,r:120,prop:'lang',p:[[-36,91,91,40,112],[-90,86,86,90,90]],t:'Stange dicht am Schienbein, Rücken gerade, Brust raus. Aus den Beinen hochdrücken und die Hüfte nach vorn bringen.'},
+ {id:'calfraise',n:'Wadenheben',g:'Beine',m:'r',s:3,v:15,r:45,p:[[-90,88,88,90,90],[-90,88,88,90,90]],t:'Langsam auf die Zehenspitzen, oben kurz halten, langsam absenken. Zum Halten an die Wand fassen.'},
+ {id:'donkey',n:'Beinheben im Vierfüßler',g:'Beine',m:'r',s:3,v:12,r:45,p:[[-18,90,90,90,180,90,180],[-18,90,90,90,180,176,268]],t:'Knie gebeugt lassen und die Fußsohle zur Decke schieben. Po anspannen, unteren Rücken ruhig halten. Wiederholungen je Seite.'},
+ {id:'dbbench',n:'Kurzhantel-Bankdrücken',g:'Brust',m:'r',s:3,v:10,r:90,prop:'bank',p:[[180,50,-90,8,90],[180,-90,-90,8,90]],t:'Hanteln seitlich der Brust absenken, dann über der Brust zusammenführen. Schulterblätter bleiben auf der Bank.'},
+ {id:'fly',n:'Fliegende',g:'Brust',m:'r',s:3,v:12,r:60,prop:'bank',p:[[180,-90,-90,8,90],[180,-90,-90,8,90]],t:'Arme leicht gebeugt weit öffnen, bis die Brust gedehnt ist. Dann wie bei einer Umarmung zusammenführen.'},
+ {id:'bbrow',n:'Langhantelrudern',g:'Rücken',m:'r',s:3,v:8,r:90,prop:'lang',p:[[-28,90,90,72,104],[-28,165,92,72,104]],t:'Oberkörper nach vorn, Rücken gerade. Stange zum Bauchnabel ziehen und langsam ablassen.'},
+ {id:'chinup',n:'Klimmzug im Untergriff',g:'Rücken',m:'r',s:3,v:5,r:90,a:'H',prop:'stange',p:[[-90,-90,-90,95,125],[-84,30,-86,95,125]],t:'Handflächen zeigen zu dir, Hände schulterbreit. Brust zur Stange ziehen, langsam ablassen.'},
+ {id:'lateral',n:'Seitheben',g:'Schultern',m:'r',s:3,v:12,r:60,prop:'hantel',p:[[-90,90,90,90,90],[-90,80,80,90,90]],t:'Leichte Gewichte seitlich bis auf Schulterhöhe heben, Ellbogen leicht gebeugt. Ohne Schwung arbeiten.'},
+ {id:'revfly',n:'Seitheben vorgebeugt',g:'Schultern',m:'r',s:3,v:12,r:60,prop:'hantel',p:[[-18,90,90,74,104],[-18,92,92,74,104]],t:'Oberkörper fast waagerecht, Rücken gerade. Arme seitlich öffnen und die Schulterblätter zusammenziehen.'},
+ {id:'shrug',n:'Schulterheben',g:'Schultern',m:'r',s:3,v:12,r:60,prop:'hantel',p:[[-90,90,90,90,90],[-90,90,90,90,90]],t:'Schultern gerade nach oben zu den Ohren ziehen, kurz halten, langsam senken. Nicht kreisen.'},
+ {id:'hammer',n:'Hammercurl',g:'Arme',m:'r',s:3,v:12,r:60,prop:'hantel',p:[[-90,92,86,90,90],[-90,92,-62,90,90]],t:'Daumen zeigen nach oben. Ellbogen bleiben am Körper, langsam ablassen.'},
+ {id:'skull',n:'Stirndrücken',g:'Arme',m:'r',s:3,v:10,r:75,prop:'bank',p:[[180,-98,-215,8,90],[180,-93,-93,8,90]],t:'Oberarme bleiben senkrecht, nur die Ellbogen bewegen sich. Stange langsam Richtung Stirn senken.'},
+ {id:'kickback',n:'Trizeps-Kickback',g:'Arme',m:'r',s:3,v:12,r:45,prop:'hantel',p:[[-18,176,95,74,104],[-18,176,172,74,104]],t:'Oberarm eng am Körper und waagerecht. Unterarm nach hinten strecken, oben kurz halten.'},
+ {id:'legraise',n:'Beinheben liegend',g:'Core',m:'r',s:3,v:12,r:45,a:'P',p:[[180,8,4,-6,-6],[180,8,4,-84,-82]],t:'Unterer Rücken bleibt am Boden. Beine fast gestreckt heben und langsam senken, ohne abzulegen.'},
  {id:'forward',n:'Vorbeuge im Stehen',g:'Dehnen',m:'t',s:2,v:40,r:15,p:[[-90,90,90,90,90],[48,95,150,90,90]],t:'Aus der Hüfte nach vorn beugen, Knie dürfen weich sein. Kopf und Arme locker hängen lassen.'},
  {id:'dog',n:'Herabschauender Hund',g:'Dehnen',m:'t',s:2,v:40,r:15,p:[[39,39,39,108,108]],t:'Hüfte nach oben schieben, Rücken lang. Fersen sinken Richtung Boden, Knie dürfen gebeugt bleiben.'},
  {id:'child',n:'Kindhaltung',g:'Dehnen',m:'t',s:2,v:45,r:10,p:[[8,2,0,16,180]],t:'Po zu den Fersen, Arme lang nach vorn, Stirn ablegen. Tief in den Rücken atmen.'},
@@ -43,39 +58,70 @@ const WX_TPL=[
  ['Ganzkörper zu Hause','Kraft',['squat','pushup','bridge','birddog','lunge','plank'],'Ohne Geräte'],
  ['Kraft mit Hanteln','Kraft',['rdl','bench','row','press','curl','triceps'],'Hanteln und Bank'],
  ['Stretching für den Alltag','Stretching',['cat','child','dog','hipflexor','quad','calf','forward'],'Matte reicht'],
- ['Rücken und Core','Core',['cat','birddog','deadbug','superman','plank','child'],'Matte reicht']
+ ['Rücken und Core','Core',['cat','birddog','deadbug','superman','plank','child'],'Matte reicht'],
+ ['Push: Brust, Schultern, Trizeps','Kraft',['dbbench','press','fly','lateral','skull'],'Hanteln und Bank'],
+ ['Pull: Rücken und Bizeps','Kraft',['bbrow','chinup','revfly','shrug','hammer'],'Hanteln und Stange'],
+ ['Beine und Po','Kraft',['bbsquat','rdl','lunge','bridge','calfraise'],'Hanteln']
 ];
-const wxFig=(()=>{
-  const LT=25,LH=9,LU=12,LF=12,TH=17,SH=17,FL=80,R=Math.PI/180;
-  const go=(p,a,l)=>[p[0]+Math.cos(a*R)*l,p[1]+Math.sin(a*R)*l];
-  function pose(a,anchor){
-    const P=[0,0],S=go(P,a[0],LT),H=go(S,a[0],LH),E=go(S,a[1],LU),W=go(E,a[2],LF),K=go(P,a[3],TH),F=go(K,a[4],SH);
-    const o={P,S,H,E,W,K,F};
-    if(a[5]!==undefined){o.K2=go(P,a[5],TH);o.F2=go(o.K2,a[6],SH)}
-    if(a[7]!==undefined){o.E2=go(S,a[7],LU);o.W2=go(o.E2,a[8],LF)}
-    const an=anchor==='H'?o.W:anchor==='P'?o.P:o.F;
-    return{o,an,low:Math.max(...Object.values(o).map(q=>q[1]))};
-  }
-  return function(e,move,cls){
-    if(!e||!e.p)return'';
-    const top=e.prop==='stange',ps=e.p.map(a=>pose(a,e.a)),pts=ps.map(q=>{const dy=top?14-q.o.W[1]:FL-q.low,dx=-q.an[0],o={};Object.entries(q.o).forEach(([k,v])=>o[k]=[v[0]+dx,v[1]+dy]);return o});
-    const xs=pts.flatMap(o=>Object.values(o).map(v=>v[0])),mid=60-(Math.min(...xs)+Math.max(...xs))/2;
-    pts.forEach(o=>Object.values(o).forEach(v=>{v[0]=Math.round((v[0]+mid)*10)/10;v[1]=Math.round(v[1]*10)/10}));
-    const ys=pts.flatMap(o=>Object.values(o).map(v=>v[1])),y1=top?Math.max(...ys)+6:89,xw=2*Math.max(...pts.flatMap(o=>Object.values(o).map(v=>Math.abs(v[0]-60))))+22,hh=Math.round(Math.max(56,xw*.75,y1-Math.min(...ys)+9)),y0=Math.round(y1-hh),ww=Math.round(hh*4/3);
-    const c=e.c||[0,0],L=(...q)=>'M'+q.map(v=>v.join(' ')).join('L');
-    const tor=(o,i)=>{const b=c[i]||0,mx=(o.P[0]+o.S[0])/2,my=(o.P[1]+o.S[1])/2;return `M${o.P.join(' ')}Q${mx} ${Math.round((my+b*1.6)*10)/10} ${o.S.join(' ')}`};
-    const two=move&&pts.length>1,A=pts[0],B=pts[1]||pts[0],stat=move||pts.length<2?A:B;
-    const an=(n,a,b)=>two?`<animate attributeName="${n}" values="${a};${b};${b};${a};${a}" keyTimes="0;.4;.5;.9;1" calcMode="spline" keySplines=".4 0 .6 1;0 0 1 1;.4 0 .6 1;0 0 1 1" dur="3.2s" repeatCount="indefinite"/>`:'';
-    const path=(f,k)=>`<path class="${k}" d="${f(stat,stat===B&&pts.length>1?1:0)}">${an('d',f(A,0),f(B,1))}</path>`;
-    const dot=(k,r,cl)=>`<circle class="${cl}" cx="${stat[k][0]}" cy="${stat[k][1]}" r="${r}">${an('cx',A[k][0],B[k][0])}${an('cy',A[k][1],B[k][1])}</circle>`;
-    let s=top?`<path class="prop" d="M${A.W[0]-22} 14H${A.W[0]+22}"/>`:`<path class="floor" d="M8 ${FL+3.5}H112"/>`;
-    if(e.prop==='wand')s+=`<path class="prop" d="M${A.P[0]-4.5} 22V${FL+3}"/>`;
-    if(e.prop==='wandr')s+=`<path class="prop" d="M${A.W[0]+3.5} 14V${FL+3}"/>`;
-    if(e.prop==='bank')s+=`<path class="prop" d="M${A.H[0]-4} ${A.P[1]+5}H${A.P[0]+3}M${A.S[0]} ${A.P[1]+5}V${FL+3}"/>`;
-    if(A.K2)s+=path(o=>L(o.P,o.K2,o.F2),'far');
-    if(A.E2)s+=path(o=>L(o.S,o.E2,o.W2),'far');
-    s+=path(o=>L(o.P,o.K,o.F),'near')+path(tor,'near')+dot('H',5.2,'head')+path(o=>L(o.S,o.E,o.W),'arm');
-    if(e.prop==='hantel'||e.prop==='bank')s+=dot('W',4.6,'weight');
-    return `<svg class="fig ${cls||''}" viewBox="${60-ww/2} ${y0} ${ww} ${hh}" role="img" aria-label="Zeichnung: ${e.n}">${s}</svg>`;
-  };
-})();
+/* Muskeln je Übung: Hauptmuskeln|helfende Muskeln. Die Bilder in img/ sind aus demselben 3D-Modell gerechnet (siehe img/LIZENZ.md). */
+const WX_MU={chest:'Brust',lats:'Breiter Rücken',traps:'Nacken',rhomb:'Oberer Rücken',lower:'Unterer Rücken',fdelt:'Vordere Schulter',sdelt:'Seitliche Schulter',rdelt:'Hintere Schulter',biceps:'Bizeps',triceps:'Trizeps',fore:'Unterarme',abs:'Gerader Bauch',obl:'Seitlicher Bauch',hipf:'Hüftbeuger',glute:'Gesäß',quads:'Vorderer Oberschenkel',hams:'Hinterer Oberschenkel',add:'Innerer Oberschenkel',calf:'Waden',shin:'Schienbein'};
+const WX_HI={
+ squat:'quads glute|hams add lower',
+ lunge:'quads glute|hams calf',
+ wallsit:'quads|glute',
+ bridge:'glute hams|lower',
+ rdl:'hams glute|lower',
+ pushup:'chest|triceps fdelt abs',
+ bench:'chest|triceps fdelt',
+ row:'lats rhomb|traps rdelt biceps',
+ pullup:'lats|biceps rhomb traps',
+ superman:'lower glute|rdelt hams',
+ birddog:'lower glute|abs sdelt',
+ press:'sdelt fdelt|triceps traps',
+ frontraise:'fdelt|sdelt chest',
+ curl:'biceps|fore',
+ triceps:'triceps|',
+ plank:'abs obl|glute fdelt',
+ crunch:'abs|obl',
+ deadbug:'abs|hipf obl',
+ climber:'abs hipf|fdelt quads',
+ bbsquat:'quads glute|hams add lower',
+ deadlift:'glute hams lower|quads traps fore',
+ calfraise:'calf|',
+ donkey:'glute|hams',
+ dbbench:'chest|triceps fdelt',
+ fly:'chest|fdelt biceps',
+ bbrow:'lats rhomb|traps rdelt biceps',
+ chinup:'lats biceps|rhomb',
+ lateral:'sdelt|fdelt traps',
+ revfly:'rdelt rhomb|traps',
+ shrug:'traps|fore',
+ hammer:'biceps fore|',
+ skull:'triceps|',
+ kickback:'triceps|rdelt',
+ legraise:'abs hipf|obl',
+ forward:'hams|lower calf',
+ dog:'hams calf|lats fdelt',
+ child:'lats|lower glute',
+ cat:'lower|abs traps',
+ cobra:'abs|hipf chest',
+ hipflexor:'hipf|quads',
+ quad:'quads|hipf',
+ seatfold:'hams|lower calf',
+ kneechest:'glute|lower hams',
+ calf:'calf|hams',
+ run:'quads hams calf|glute',
+ walk:'quads calf|hams glute'
+};
+const WX_GM={Beine:'quads hams|glute calf',Brust:'chest|fdelt triceps','Rücken':'lats rhomb|traps lower',Schultern:'sdelt fdelt|rdelt traps',Arme:'biceps triceps|fore',Core:'abs obl|'};      // eigene Übungen: nach Bereich
+const wxMus=e=>(WX_HI[e.id]||WX_GM[e.g]||'|').split('|').map(x=>x.split(' ').filter(Boolean));
+const WX_FIL=['Brust','Rücken','Beine','Gesäß','Schultern','Arme','Core','Dehnen','Cardio'];
+const wxIn=(e,g)=>!g||e.g===g||(g==='Gesäß'&&wxMus(e)[0].includes('glute'));
+/* Körper von vorn und hinten, Muskeln je nach Stärke (0 bis 1) eingefärbt */
+const WX_V={f:'hipf add hams calf shin quads obl abs lats traps chest fdelt sdelt triceps biceps fore',b:'lower add shin quads calf hams obl lats glute rhomb traps rdelt sdelt triceps fore'};
+function wxBody(l,cls='',only=''){
+  const nm=Object.keys(l).filter(k=>l[k]>0).sort((a,b)=>l[b]-l[a]).map(k=>WX_MU[k]);
+  const see=v=>WX_V[v].split(' ').reduce((s,k)=>s+(l[k]||0),0),vs=only==='1'?[see('b')>see('f')?'b':'f']:['f','b'];
+  return `<div class="bmap ${cls}" role="img" aria-label="Markierte Muskeln: ${nm.join(', ')||'keine'}">${vs.map(v=>`<span><img src="img/body/${v}.webp" alt="">${WX_V[v].split(' ').filter(k=>l[k]>0).map(k=>`<img src="img/body/${v}-${k}.webp" alt="" style="opacity:${Math.round(Math.min(1,l[k])*100)/100}">`).join('')}</span>`).join('')}</div>`;
+}
+const wxLev=(l)=>{const o={};l.forEach(e=>{const[a,b]=wxMus(e);a.forEach(k=>o[k]=1);b.forEach(k=>o[k]=Math.max(o[k]||0,.42))});return o};
