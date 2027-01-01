@@ -251,7 +251,7 @@ function applyRecipeImport(){
 let view='fit';
 const TABS=[['fit','Heute','flame'],['meals','Essen','plate'],['recipes','Rezepte','book'],['shop','Einkauf','cart'],['more','Mehr','more']];
 const GROUPS={meals:'meals',recipes:'recipes',rcol:'recipes',recipe:'recipes',shop:'shop',fit:'fit',train:'fit'};
-const group=v=>v==='cook'?(cookFrom==='meals'?'meals':'recipes'):(GROUPS[v]||'more');
+const group=v=>v==='cook'?(cookFrom==='meals'||cookFrom==='fit'?cookFrom:'recipes'):(GROUPS[v]||'more');
 let wl=null;
 const needLock=()=>Koch.on()||view==='cook'||view==='train'||(view==='shop'&&shopMode==='store');
 async function wakeLock(on){try{if(on&&'wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}else if(!on&&wl){await wl.release();wl=null}}catch(e){wl=null}}
@@ -337,7 +337,7 @@ function renderMore(){
   if(backupText)h+=`<textarea id="btext" readonly aria-label="Sicherung als Text">${esc(backupText)}</textarea>`;
   h+=`</div>`;
   if(hasLegacy())h+=`<div class="sec"><h2>Ausgeblendet</h2></div><div class="card"><p class="hint" style="margin:0">Aufgaben, Gewohnheiten, Notizen, Projekte und Rückblicke sind ausgeblendet. Deine früheren Einträge bleiben erhalten und stecken in jeder Sicherung.</p></div>`;
-  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 69</p>`;
+  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 70</p>`;
   $('view').innerHTML=h;
 }
 
@@ -924,7 +924,7 @@ function renderCook(){
   const r=recOf(cookId);
   if(!r){view='recipes';return renderRecipes()}
   const f=cookPort/(r.portions||1);
-  setTop(r.name,cookPort+' '+(cookPort===1?'Portion':'Portionen')+(r.cuisine?' · '+r.cuisine:''),{back:{meals:'Essensplan',recipes:'Rezepte',recipe:'Rezept'}[cookFrom]});
+  setTop(r.name,cookPort+' '+(cookPort===1?'Portion':'Portionen')+(r.cuisine?' · '+r.cuisine:''),{back:{meals:'Essensplan',recipes:'Rezepte',recipe:'Rezept',fit:'Heute'}[cookFrom]});
   const ck=k=>cookDone.has(k);
   let h=r.img?`<img class="rhero small" src="${r.img}" alt="${esc(r.name)}">`:'';
   const bkr=bookOf(r);
@@ -1181,7 +1181,7 @@ document.addEventListener('click',e=>{
   if(D.bedit){openSheet('book',D.bedit);return}
   if(D.ma){mealAct(D.ma);return}
   if(D.mact){openSheet('mact',D.mact);return}
-  if(D.cook){if(sheet.mode)closeSheet();const[i,p]=D.cook.split('|');cookId=+i;cookPort=+p||2;cookFrom=view==='meals'||view==='recipes'?view:'recipe';cookDone=new Set();Koch.enter();go('cook');return}
+  if(D.cook){if(sheet.mode)closeSheet();const[i,p]=D.cook.split('|');cookId=+i;cookPort=+p||2;cookFrom=['meals','recipes','fit'].includes(view)?view:'recipe';cookDone=new Set();Koch.enter();go('cook');return}
   if(D.ko){Koch.click(D.ko);return}
   // Startseite
   if(D.nact){const i=D.nact.lastIndexOf('|'),id=D.nact.slice(0,i),a=(nudgeActs[id]||[])[+D.nact.slice(i+1)];if(a){if(a.done)nHide(id);a.run()}render();return}
