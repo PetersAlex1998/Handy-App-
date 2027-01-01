@@ -32,11 +32,11 @@ const Gym=(()=>{
   const wd=d=>new Date(d+'T00:00').toLocaleDateString('de-DE',{weekday:'long'});
   const nm=d=>addDays(monday(d),7);
   const prog=()=>{const l=list('prog:').map(([id,o])=>Object.assign({},o,{id})).sort((a,b)=>num(b.id)-num(a.id));return l[0]||null};
-  const over=o=>today()>=o.end;
+  const over=o=>today()>=Coins.endOf(o);
   const sessions=(o,d)=>list('plan:').filter(([,p])=>p.prg===o.id).map(([id,p])=>X.at(Object.assign({},p,{id}),d));
   /* alle Einheiten einer Planwoche mit Datum, auch die inzwischen geänderten Tage der Vergangenheit */
   function weekRows(o,wk){
-    const m=addDays(o.from,(wk-1)*7),out=[];
+    const m=Coins.wkStart(o,wk),out=[];
     for(let i=0;i<7;i++){const d=addDays(m,i);Train.planned(d).filter(p=>o.ids.includes(p.id)).forEach(p=>out.push({d,p,m:Train.doneOf(d,p.id)}))}
     // an einem anderen Tag der Woche nachgeholt
     out.filter(x=>!x.m).forEach(x=>{for(let i=0;i<7&&!x.m;i++){const d=addDays(m,i);if(!out.some(y=>y!==x&&y.d===d&&y.p.id===x.p.id)){x.m=Train.doneOf(d,x.p.id);if(x.m)x.md=d}}});
@@ -44,7 +44,7 @@ const Gym=(()=>{
   }
   const sIcon=p=>p.segs?'flame':p.typ==='mob'?'sun':'dumb';
   const sRow=(x,t)=>F(`ps|${x.p.id}|${x.d}`,`${pic(X.lead(x.p),false,'mini')}<span class="st"><small>${x.d===t?'Heute':wd(x.d)}, ${dm(x.d)}</small><b>${esc(x.p.n)}</b><small>${x.m?`${de(x.m.min)} Min. geschafft${x.md?' am '+wd(x.md):''}`:X.psub(x.p)}</small></span>${x.m?`<i class="tick">${ic('check',16,3)}</i>`:x.d<t?'<small class="opn">offen</small>':ic('chevR',18,2)}`,'srow');
-  const planPct=o=>{let n=0,k=0;const end=o.end;for(let d=o.start;d<end;d=addDays(d,1)){const l=Train.planned(d).filter(p=>o.ids.includes(p.id));n+=l.length}moves().forEach(x=>{if(x.d>=o.start&&x.d<end&&o.ids.some(i=>i===String(x.m.p)))k++});return{n,k:Math.min(k,n)}};
+  const planPct=o=>{let n=0,k=0;const end=Coins.endOf(o);for(let d=o.start;d<end;d=addDays(d,1)){const l=Train.planned(d).filter(p=>o.ids.includes(p.id));n+=l.length}moves().forEach(x=>{if(x.d>=o.start&&x.d<end&&o.ids.some(i=>i===String(x.m.p)))k++});return{n,k:Math.min(k,n)}};
   const planCard=(o,t)=>{
     if(over(o)){const q=planPct(o);return `<div class="card fcard pcard"><small>Plan abgeschlossen</small><h3>${esc(o.n)}</h3><p>${q.k} von ${q.n} Einheiten geschafft. ${q.k>=q.n*.7?'Stark durchgezogen.':'Jede davon zählt.'} Zeit für den nächsten Plan.</p>${F('wiz','Nächsten Plan erstellen','btn main')}</div>`}
     const wk=X.wkOf(o,t),[ph]=Coach.phase(o,wk),later=o.start>t;
@@ -56,8 +56,8 @@ const Gym=(()=>{
     else if(over(o))h+=planCard(o,t);
     else{
       const cur=X.wkOf(o,t);if(!pw||pw>o.weeks)pw=cur;
-      const ses=[...Array(o.weeks)].map((_,i)=>sessions(o,addDays(o.from,i*7+6)).reduce((s,p)=>s+X.pmin(p),0)),mx=Math.max(...ses,1),[ph,pt]=Coach.phase(o,pw),rows=weekRows(o,pw),m=addDays(o.from,(pw-1)*7);
-      h+=`<div class="card fcard pcard"><small>Mein Trainingsplan</small><h3>${esc(o.n)}</h3><p>${o.weeks} Wochen, bis ${sd(addDays(o.end,-1))}</p><div class="wbars">${ses.map((v,i)=>F('pw|'+(i+1),`<i style="height:${Math.round(12+52*v/mx)}px"></i><small>${i+1}</small>`,`${i+1===pw?'on':''} ${i+1===cur?'cur':''} ${i+1<cur?'past':''}`,`aria-label="Woche ${i+1}, ${v} Minuten" aria-pressed="${i+1===pw}"`)).join('')}</div><p class="hint" style="margin:8px 0 0">Geplante Minuten je Woche. Antippen zum Ansehen.</p></div>`;
+      const ses=[...Array(o.weeks)].map((_,i)=>sessions(o,addDays(Coins.wkStart(o,i+1),6)).reduce((s,p)=>s+X.pmin(p),0)),mx=Math.max(...ses,1),[ph,pt]=Coach.phase(o,pw),rows=weekRows(o,pw),m=Coins.wkStart(o,pw);
+      h+=`<div class="card fcard pcard"><small>Mein Trainingsplan</small><h3>${esc(o.n)}</h3><p>${o.weeks} Wochen, bis ${sd(addDays(Coins.endOf(o),-1))}${Coins.endOf(o)!==o.end?', durch deine Auszeit verschoben':''}</p><div class="wbars">${ses.map((v,i)=>F('pw|'+(i+1),`<i style="height:${Math.round(12+52*v/mx)}px"></i><small>${i+1}</small>`,`${i+1===pw?'on':''} ${i+1===cur?'cur':''} ${i+1<cur?'past':''}`,`aria-label="Woche ${i+1}, ${v} Minuten" aria-pressed="${i+1===pw}"`)).join('')}</div><p class="hint" style="margin:8px 0 0">Geplante Minuten je Woche. Antippen zum Ansehen.</p></div>`;
       h+=`<div class="sec"><h2>Woche ${pw}${pw===cur?', jetzt':''}</h2><span class="meta">${dm(m)} bis ${dm(addDays(m,6))}</span></div><div class="card"><b class="phn">${ph}</b><p class="hint" style="margin:2px 0 6px">${pt}</p>${rows.length?rows.map(x=>sRow(x,t)).join(''):'<p class="hint">In dieser Woche ist nichts geplant.</p>'}</div>`;
       h+=`<div class="frow2">${F('wizedit',ic('sliders',16,2)+' Anpassen','btn')}${F('pend','Plan beenden','btn')}</div>`;
     }
@@ -144,6 +144,7 @@ const Gym=(()=>{
     if(run)return{l:'Läuft gerade',n:run.n,s:run.list.length?`${run.list.filter(x=>x.sets.every(s=>s.ok)).length} von ${run.list.length} Übungen fertig`:'Noch keine Übung gewählt',lev:wxLev(run.list.map(x=>exOf(x.ex))),x:F('rdrop','Training verwerfen','link'),b:F('resume',ic('play',18,2)+' Weiter trainieren','d0b')};
     const go=(p,l,d=t)=>{const z=moves().filter(x=>String(x.m.p)===p.id).pop(),sw=p.sp==='swim';return{l,n:p.n,s:X.psub(p)+(z?' · zuletzt '+ago(dist(z.d,t)):''),lev:X.plev(p),ex:p.segs?X.lead(p).id:'',sg:p.segs,b:sw?F('ps|'+p.id+'|'+d,'Ablauf ansehen','d0b'):F('start|'+p.id,ic('play',18,2)+' Training starten','d0b'),p}};
     const det=p=>F('ps|'+p.id+'|'+t,'Details','link');
+    if(ps.length&&Coins.trainOff(t)){const q=Coins.off(t);return{l:esc(q.n)+' bis '+Coins.dt(q.t),n:'Dein Training hat Pause',s:'Erhol dich gut. Danach geht es an derselben Stelle weiter, deine Serien bleiben.',lev:{},b:'',rest:1}}
     const td=Train.planned(t).filter(p=>!p.del&&X.ready(p)&&!X.early(p,t)),op=td.find(p=>!Train.doneOf(t,p.id));if(op)return Object.assign(go(op,'Heute dran'),{x:(op.segs?det(op):F('startm|'+op.id,'Nur die Mini-Version','link'))+F('tdone|'+op.id,'Schon erledigt','link')});
     const ms=X.missed().filter(p=>X.ready(p)&&!Train.doneOf(t,p.id))[0];if(ms)return go(ms,'Diese Woche noch offen');
     for(let i=1;i<8;i++){const d=addDays(t,i),p=Train.planned(d).find(p=>!p.del&&X.ready(p)&&!X.early(p,d));if(p)return go(p,(td.length?'Heute geschafft. ':'')+'Als Nächstes '+(i===1?'morgen':'am '+wd(d)),d)}
@@ -154,7 +155,7 @@ const Gym=(()=>{
   function startHTML(){
     const t=today(),ps=X.plans(),x=next(),run=Train.getRun(),lg=moves().reverse(),o=prog();
     const wz=`<section class="day0 gym0 hero"><div class="g0"><div><small>${lg.length?'Trainingsplan':'Willkommen'}</small><h2>Dein persönlicher Trainingsplan</h2><p>Kraft, Laufen, Rudern, Schwimmen und mehr. In einer Minute erstellt, passend zu deinem Ziel und deiner Zeit.</p></div>${wxBody({chest:1,abs:1,quads:1,biceps:1},'bh','1')}</div>${F('wiz',ic('plus',18,2.2)+' Plan erstellen','d0b')}</section>`;
-    let h=x?`<section class="day0 gym0 hero"><div class="g0${x.ex?' gx0':''}"><div><small>${x.l}</small><h2>${esc(x.n)}</h2><p>${x.s}</p><div class="gt">${Object.keys(x.lev).filter(k=>x.lev[k]===1).slice(0,x.ex?3:4).map(k=>`<span>${WX_MU[k]}</span>`).join('')}</div></div>${x.ex?`<div class="hx">${pic(exOf(x.ex),true,'')}</div>`:Object.keys(x.lev).length?wxBody(x.lev,'bh','1'):''}</div>${x.sg?X.segBar(x.sg):''}${x.b}${x.x?`<div class="gx">${x.x}</div>`:''}</section>`:o&&over(o)?planCard(o,t):wz;
+    let h=x?`<section class="day0 gym0 hero${x.rest?' grest':''}"><div class="g0${x.ex?' gx0':''}"><div><small>${x.l}</small><h2>${esc(x.n)}</h2><p>${x.s}</p><div class="gt">${Object.keys(x.lev).filter(k=>x.lev[k]===1).slice(0,x.ex?3:4).map(k=>`<span>${WX_MU[k]}</span>`).join('')}</div></div>${x.ex?`<div class="hx">${pic(exOf(x.ex),true,'')}</div>`:Object.keys(x.lev).length?wxBody(x.lev,'bh','1'):''}</div>${x.sg?X.segBar(x.sg):''}${x.b}${x.x?`<div class="gx">${x.x}</div>`:''}</section>`:o&&over(o)?planCard(o,t):wz;
     h+=`<div class="frow2">${run?'':F('rfree',ic('dumb',17,2)+' Freies Training','btn')}${F('open|move',ic('plus',16,2.2)+' Aktivität','btn')}</div>`;
     if(o&&!over(o))h+=planCard(o,t);
     else if(x&&!o)h+=`<div class="card fcard pcard"><small>Trainingsplan</small><h3>Lass dir einen Plan erstellen</h3><p>Kraft, Laufen, Rudern, Schwimmen und mehr, passend zu Ziel und Zeit.</p>${F('wiz','Plan erstellen','btn main')}</div>`;

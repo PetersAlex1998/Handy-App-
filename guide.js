@@ -54,10 +54,10 @@ const Guide=(()=>{
     const plan=()=>{
     if(h>=9&&h<22){
       const off=planWeekOff(),mon=monOf(off),n=new Set(meals.filter(m=>m.date>=mon&&m.date<=addDays(mon,6)&&m.slot==='A').map(m=>m.date)).size;
-      add((dow===settings.planDay||dow===(settings.planDay+1)%7)&&n<3,{id:'plan',ic:'plate',t:off?'Was gibt es nächste Woche?':'Was gibt es diese Woche?',p:`${n?n+' von 7 Abenden stehen':'Noch ist kein Abend geplant'}. Fünf Minuten jetzt sparen dir die Frage jeden Tag.`,b:(recipes.length?B('gplan|1','Vorschläge ansehen',1):'')+B('gplan|0','Selbst planen',!recipes.length)});
+      add((dow===settings.planDay||dow===(settings.planDay+1)%7)&&n<3&&!Coins.mealOff(t)&&!Coins.mealOff(addDays(mon,3)),{id:'plan',ic:'plate',t:off?'Was gibt es nächste Woche?':'Was gibt es diese Woche?',p:`${n?n+' von 7 Abenden stehen':'Noch ist kein Abend geplant'}. Fünf Minuten jetzt sparen dir die Frage jeden Tag.`,b:(recipes.length?B('gplan|1','Vorschläge ansehen',1):'')+B('gplan|0','Selbst planen',!recipes.length)});
       const must=shop.filter(x=>!x.done&&x.p!==true).length;
       add(dow===settings.shopDay&&must>0&&h<20,{id:'shop',ic:'cart',t:'Heute ist Einkaufstag',p:must===1?'Ein Artikel steht auf der Liste.':must+' Artikel stehen auf der Liste.',b:B('gshop','Liste öffnen',1)});
-      add(h>=11&&h<19&&!meals.some(m=>m.date===t&&m.slot==='A'),{id:'din',ic:'plate',t:'Was gibt es heute Abend?',p:'Einmal festgelegt, musst du später nicht mehr überlegen.',b:`<button type="button" class="abtn main" data-madd="${t}|A">Abendessen wählen</button>`});
+      add(h>=11&&h<19&&!Coins.mealOff(t)&&!meals.some(m=>m.date===t&&m.slot==='A'),{id:'din',ic:'plate',t:'Was gibt es heute Abend?',p:'Einmal festgelegt, musst du später nicht mehr überlegen.',b:`<button type="button" class="abtn main" data-madd="${t}|A">Abendessen wählen</button>`});
     }
     };
     if(!late)plan();
@@ -81,7 +81,7 @@ const Guide=(()=>{
     if(!hid('all'+phase(h)))return q;
     const r=q.filter(x=>x.raw);r.open=q.length-r.length+q.skip.length;r.skip=[];return r;
   }
-  const line=()=>{const s=Train.stat('open');return s.n>1?`Tag ${s.n} in Folge dabei`:'Schön, dass du da bist'};
+  const line=()=>Coins.line();
   function html(){
     const q=queue(),h=hour(),x=q[0];
     const wait=(t,p,b)=>`<div class="ask fin"><span class="ni">${ic('clock',20,2)}</span><div><b>${t}</b><p>${p}</p></div>${b}</div>`,go=F('gcont','Weiter','nbtn main');

@@ -18,7 +18,7 @@ const Fit=(()=>{
   function st(){const w=who();if(w!==cur){cur=w;S=read(w);state='';clearTimeout(imgT);imgT=setTimeout(images,0)}return S}
   /* Fotos eigener Übungen: im Handy-Speicher steht nur „idb“, das Bild liegt in der Datenbank „alltag-images“ (Schlüssel f:Konto|id) */
   const imgOk=new Map(),lost=new Set(),hyd=new Set();let imgT=null;
-  const isEx=id=>id.startsWith('ex:'),ik=(w,id)=>'f:'+w+'|'+id;
+  const isEx=id=>id.startsWith('ex:')||id.startsWith('prize:'),ik=(w,id)=>'f:'+w+'|'+id;
   function save(w,o){
     const recs=Object.assign({},o.recs);
     Object.keys(recs).filter(isEx).forEach(id=>{const v=recs[id].img;if(v&&v.length>20&&imgOk.get(ik(w,id))===v)recs[id]=Object.assign({},recs[id],{img:'idb'})});
@@ -41,7 +41,7 @@ const Fit=(()=>{
   const rec=id=>st().recs[id]||{};
   const day=d=>rec('day:'+d);
   const prof=()=>rec('profile');
-  function edit(id,fn){st();const o=JSON.parse(JSON.stringify(S.recs[id]||{}));fn(o);S.recs[id]=o;S.dirty[id]=Math.max(0,S.dirty[id]||0)+1;persist();touch()}
+  function edit(id,fn){st();const cn=/^(day|opn|act|rev):/.test(id)&&typeof Coins!=='undefined'?Coins.total():null;const o=JSON.parse(JSON.stringify(S.recs[id]||{}));fn(o);S.recs[id]=o;S.dirty[id]=Math.max(0,S.dirty[id]||0)+1;persist();touch();if(cn!==null)Coins.gain(Coins.total()-cn);else if(id.startsWith('pause:'))Coins.reset()}
   const list=(pre,all)=>Object.entries(st().recs).filter(([k,v])=>k.startsWith(pre)&&(all||!v.del)).map(([k,v])=>[k.slice(pre.length),v]);
   const editDay=(d,fn)=>edit('day:'+d,fn);
   const dates=()=>Object.keys(st().recs).filter(k=>k.startsWith('day:')).map(k=>k.slice(4)).sort();
@@ -98,7 +98,7 @@ const Fit=(()=>{
   /* Einträge aus der Zeit ohne Anmeldung oder aus einer Sicherung: nur Fehlendes ergänzen */
   function addMissing(recs){
     st();let n=0;
-    Object.entries(recs||{}).forEach(([id,d])=>{if(/^(profile|favs|day:\d{4}-\d\d-\d\d|(plan|ex|habit|prog|goal):[a-z0-9]{1,30}|focus|(rev|opn):\d{4}-\d\d-\d\d)$/.test(id)&&d&&typeof d==='object'&&!S.recs[id]){S.recs[id]=d;S.dirty[id]=-1;n++}});
+    Object.entries(recs||{}).forEach(([id,d])=>{if(/^(profile|favs|day:\d{4}-\d\d-\d\d|(plan|ex|habit|prog|goal|prize|buy|pause):[a-z0-9]{1,30}|focus|(rev|opn|act):\d{4}-\d\d-\d\d)$/.test(id)&&d&&typeof d==='object'&&!S.recs[id]){S.recs[id]=d;S.dirty[id]=-1;n++}});
     if(n){Object.values(S.recs).forEach(d=>{if(d.img&&d.img!=='idb'&&!d.img.startsWith('data:image/'))d.img=''});S.last=T0;persist();touch()}return n;
   }
   async function adopt(){                 // samt Fotos eigener Übungen, die unter dem Schlüssel „lokal“ liegen
@@ -216,11 +216,11 @@ const Fit=(()=>{
     if(!date||date>today())date=today();
     const t=today(),isT=date===t;
     if(isT)Guide.seen();
-    const M={today:[isT?Guide.hello():'Rückblick',isT?Guide.line():'Hier kannst du nachtragen'],train:['Training',Gym.sub()],weight:['Gewicht',''],food:['Kalorien','Deine letzten zwei Wochen'],streak:['Gewohnheiten','Jeden Tag ein bisschen besser']}[seg];
+    const M={today:[isT?Guide.hello():'Rückblick',isT?Guide.line():'Hier kannst du nachtragen'],train:['Training',Gym.sub()],weight:['Gewicht',''],food:['Kalorien','Deine letzten zwei Wochen'],streak:['Gewohnheiten','Jeden Tag ein bisschen besser'],prize:seg==='prize'?Coins.top():0}[seg];
     setTop(M[0],M[1],seg==='today'?{}:{back:'Heute'});
     if(seg==='today')dayTop(isT);else if(seg==='weight')histTop();
     document.body.dataset.s=seg;
-    let h=banner()+(seg==='today'?dayHTML(t,isT):seg==='train'?Gym.html():seg==='weight'?weightHTML():seg==='food'?foodHTML():habitHTML());
+    let h=banner()+(seg==='today'?dayHTML(t,isT):seg==='train'?Gym.html():seg==='weight'?weightHTML():seg==='food'?foodHTML():seg==='prize'?Coins.page():habitHTML());
     h+=`<p class="hint" style="margin:22px 2px 0;text-align:center">${statusTxt()}</p>`;
     $('view').innerHTML=h;
   }
@@ -228,7 +228,7 @@ const Fit=(()=>{
   // Überschrift als Antwort: Was geht heute noch, und passt das geplante Abendessen?
   function dayTop(isT){
     const g=goal().kcal,o=day(date);
-    $('crumb').innerHTML=`<span class="cdate">${new Date(date+'T00:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</span>`;
+    $('crumb').innerHTML=`<span class="cdate">${new Date(date+'T00:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</span>${isT?Coins.chips():''}`;
     if(!isT||!g)return;
     const left=g-Math.round(sum(date).k),pm=dinner(o),r=pm&&pm.rid?recOf(pm.rid):null,n=r?nutOf(r):null,k=n&&n.ok?Math.round(n.pp.k):0;
     const sub=(t,x)=>{$('h1').textContent=t;$('sub').textContent=x;$('sub').hidden=!x};
@@ -250,6 +250,7 @@ const Fit=(()=>{
     if(run)[v,x]=['Läuft',run.n];
     else if(op)[v,x]=[Train.X.pmin(op)?Train.X.pmin(op)+' Min.':'Heute','Heute: '+op.n];
     else if(pl.length)[v,x]=['Geschafft',pl[0].n];
+    else if(Coins.trainOff(t))[v,x]=['Pause','bis '+Coins.dt(Coins.off(t).t)];
     else{
       const i=[1,2,3,4,5,6].find(i=>pf(addDays(t,i)).length);
       [v,x]=i?[i===1?'Morgen':new Date(addDays(t,i)+'T00:00').toLocaleDateString('de-DE',{weekday:'long'}),pf(addDays(t,i))[0].n]:w.done?[w.done+(w.done===1?' Training':' Trainings'),'diese Woche']:['Loslegen','Plan, Ziele, Entwicklung'];
@@ -285,7 +286,7 @@ const Fit=(()=>{
       const pl=meals.filter(m=>m.date===date&&m.slot===s&&!got.has(m.id)),done=Guide.has(o,s),now=h>={F:0,M:11,A:16}[s];
       if(done)return;
       if(pl.length){x+=pl.map(m=>{const r=m.rid?recOf(m.rid):null,k=r?kcalTxt(r):'';return row(`<button type="button" class="mgo" data-mact="${m.id}"><small>${NM[s]}, geplant</small><b>${esc(r?r.name:m.title)}</b>${k?`<small>${k}</small>`:''}</button>`,now?F('eatplan|'+m.id,'Gegessen','mdo',`aria-label="${esc(r?r.name:m.title)} gegessen"`):`<i>${ic('chevR',18,2)}</i>`)}).join('');return}
-      if(s==='A'&&h<20){x+=row(`<button type="button" class="mgo" data-madd="${date}|A"><small>${NM.A}</small><b>Noch nicht geplant</b></button>`,`<button type="button" class="mdo" data-madd="${date}|A">Planen</button>`);return}
+      if(s==='A'&&h<20&&!Coins.mealOff(date)){x+=row(`<button type="button" class="mgo" data-madd="${date}|A"><small>${NM.A}</small><b>Noch nicht geplant</b></button>`,`<button type="button" class="mdo" data-madd="${date}|A">Planen</button>`);return}
       if(!now)return;
       const u=Guide.usual(s,2)[0];
       x+=u?row(F('gfood|'+s,`<small>${NM[s]} wie üblich?</small><b>${esc(u.n)}</b><small>${de(Math.round(num(u.k)))} kcal</small>`,'mgo',`aria-label="${NM[s]}: etwas anderes eintragen"`),F(`guse|${s}|${u.n}`,'Gegessen','mdo',`aria-label="${esc(u.n)} gegessen"`))
@@ -304,7 +305,7 @@ const Fit=(()=>{
     let h=isT?'':`<div class="wk-nav">${back}<b>${lbl}</b>${F('date|1',ic('chevR',20,2),'','aria-label="Tag vor"')}</div>`;
     h+=heroHTML(s,g,isT);
     if(isT){
-      h+=mealCard(o)+weekCard(t)+tiles(t)+F('seg|streak',`<span>Gewohnheiten<small>${habitLine(o)}</small></span><i>${ic('chevR',18,2)}</i>`,'lqrow')+Learn.row();
+      h+=mealCard(o)+Coins.card()+weekCard(t)+tiles(t)+F('seg|streak',`<span>Gewohnheiten<small>${habitLine(o)}</small></span><i>${ic('chevR',18,2)}</i>`,'lqrow')+Learn.row();
       h+=F('date|-1',ic('chevL',16,2)+' Gestern nachtragen','link yback');
       return h;
     }
@@ -423,7 +424,7 @@ const Fit=(()=>{
   /* ---------- Fenster ---------- */
   let sh={},q='';
   const TITLE={mix:'Mahlzeit',food:'Essen eintragen',amount:'Wie viel?',free:'Kalorien eintragen',entry:'Eintrag ändern',move:'Aktivität eintragen',body:'Körpermaße',profile:'Mein Kalorienbedarf',nut:'Nährwerte',own:'Nährwert ergänzen',learn:'Wissensrunde'};
-  function open(k,x){sh=Object.assign({k},x);if(k==='food')q='';openSheet('fit');$('sh-title').textContent=TITLE[k]||Games.TITLE[k]||Train.TITLE[k];body();const p=document.querySelector('#sheet .panel');if(p)p.scrollTop=0}
+  function open(k,x){sh=Object.assign({k},x);if(k==='food')q='';openSheet('fit');$('sh-title').textContent=TITLE[k]||Coins.TITLE[k]||Games.TITLE[k]||Train.TITLE[k];body();const p=document.querySelector('#sheet .panel');if(p)p.scrollTop=0}
   const inp=(id,l,v,ph='',x='')=>`<div class="lbl">${l}</div><input id="${id}" type="text" inputmode="decimal" autocomplete="off" value="${v===undefined||v===null||v===0?'':esc(typeof v==='number'?String(v).replace('.',','):v)}" placeholder="${ph}" aria-label="${l}" ${x}>`;
   const opts=(l,v)=>l.map(([k,n])=>`<option value="${k}" ${String(k)===String(v)?'selected':''}>${n}</option>`).join('');
   const favs=()=>rec('favs').items||[];
@@ -500,7 +501,7 @@ const Fit=(()=>{
       <div class="lbl">Wasser pro Tipp</div><select id="fp-glass" aria-label="Wasser pro Tipp">${opts([[250,'Glas, 250 ml'],[330,'Flasche, 330 ml'],[500,'Flasche, 500 ml'],[750,'Flasche, 750 ml'],[1000,'Flasche, 1 Liter']],num(p.glass)||250)}</select>
       <div class="two"><div>${inp('fp-cola','Cola früher, ml/Tag',num(p.colaMl)||'','z. B. 1000')}</div><div><div class="lbl">Sorte</div><select id="fp-zero" aria-label="Cola-Sorte">${opts([['0','Mit Zucker'],['1','Zero oder Light']],p.colaZero===true?'1':'0')}</select></div></div>`+okBtn('Speichern');
     }
-    else h=Learn.body(k)||Games.body(k)||Mix.body(k)||Train.body(k);
+    else h=Coins.body(k)||Learn.body(k)||Games.body(k)||Mix.body(k)||Train.body(k);
     B.innerHTML=h;if(k==='profile')calcView();
   }
   function baseHTML(p){
@@ -536,7 +537,7 @@ const Fit=(()=>{
   }
   function click(arg){
     const i=arg.indexOf('|'),a=i<0?arg:arg.slice(0,i),v=i<0?'':arg.slice(i+1);
-    if(Gym.click(a,v)||Learn.click(a,v)||Games.click(a,v)||Mix.click(a,v)||Guide.click(a,v)||Train.click(a,v))return;
+    if(Coins.click(a,v)||Gym.click(a,v)||Learn.click(a,v)||Games.click(a,v)||Mix.click(a,v)||Guide.click(a,v)||Train.click(a,v))return;
     if(a==='seg'){seg=v;if(v!=='today')date=today();if(v==='train')Gym.reset();window.scrollTo(0,0);render()}
     else if(a==='date'){date=addDays(date,+v);if(date>today())date=today();render()}
     else if(a==='day'){if(v<=today()){date=v;window.scrollTo(0,0);render()}}
@@ -572,7 +573,7 @@ const Fit=(()=>{
     else if(a==='noadopt'){st().noAdopt=true;persist();render()}
   }
   function submit(){
-    const k=sh.k;if(k==='learn'||Train.submit(k))return;
+    const k=sh.k;if(k==='learn'||Coins.submit(k)||Train.submit(k))return;
     if(Mix.submit(k))return;
     if(k==='food'){if(Mix.preview(q)){Mix.click('mix','q');return}const a=document.activeElement;if(a&&a.blur)a.blur();return}
     if(k==='amount'){const a=amount();if(!(a.k*a.q>=0)||(sh.t==='f'&&!(num(sh.a)>0))){toast('Bitte eine Menge eintragen.',true);return}addEat(a);return}
@@ -591,7 +592,7 @@ const Fit=(()=>{
     closeSheet();render();toast('Gespeichert',true);
   }
   function input(t){
-    if(Mix.input(t)||Train.input(t))return;
+    if(Coins.input(t)||Mix.input(t)||Train.input(t))return;
     if(t.id==='fit-q'){q=t.value;$('fit-l').innerHTML=foodList()}
     else if(t.id==='fit-a'||t.id==='fit-u'){if(t.id==='fit-a')sh.a=t.value;else{const o=sh.u;sh.u=t.value;if((sh.u==='g'||sh.u==='ml')!==(o==='g'||o==='ml')){sh.a=sh.u==='g'||sh.u==='ml'?100:1;$('fit-a').value=sh.a}}$('fit-sum').textContent=amtTxt()}
     else if(t.id==='fit-n'&&sh.k==='move')sh.t=t.value;

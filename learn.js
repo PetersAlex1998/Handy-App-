@@ -118,7 +118,7 @@ const Learn=(()=>{
     if(R.res.length===R.l.length)count();
     C.body();const n=$('lq-next');if(n)n.scrollIntoView({block:'nearest'});
   }
-  const count=()=>edit('learn',o=>{const t=today(),r=Object.assign({},o.r);r[t]=num(r[t])+1;Object.keys(r).forEach(d=>{if(d<addDays(t,-60))delete r[d]});o.r=r});   // zählt Runden aller Spiele
+  const count=()=>{Coins.did('game');edit('learn',o=>{const t=today(),r=Object.assign({},o.r);r[t]=num(r[t])+1;Object.keys(r).forEach(d=>{if(d<addDays(t,-60))delete r[d]});o.r=r})};   // zählt Runden aller Spiele
   const top=()=>{const p=document.querySelector('#sheet .panel');if(p)p.scrollTop=0};
 
   /* ---------- Anzeige ---------- */
