@@ -98,7 +98,7 @@ const Fit=(()=>{
   /* Einträge aus der Zeit ohne Anmeldung oder aus einer Sicherung: nur Fehlendes ergänzen */
   function addMissing(recs){
     st();let n=0;
-    Object.entries(recs||{}).forEach(([id,d])=>{if(/^(profile|favs|day:\d{4}-\d\d-\d\d|(plan|ex|habit):[a-z0-9]{1,30}|focus|(rev|opn):\d{4}-\d\d-\d\d)$/.test(id)&&d&&typeof d==='object'&&!S.recs[id]){S.recs[id]=d;S.dirty[id]=-1;n++}});
+    Object.entries(recs||{}).forEach(([id,d])=>{if(/^(profile|favs|day:\d{4}-\d\d-\d\d|(plan|ex|habit|prog|goal):[a-z0-9]{1,30}|focus|(rev|opn):\d{4}-\d\d-\d\d)$/.test(id)&&d&&typeof d==='object'&&!S.recs[id]){S.recs[id]=d;S.dirty[id]=-1;n++}});
     if(n){Object.values(S.recs).forEach(d=>{if(d.img&&d.img!=='idb'&&!d.img.startsWith('data:image/'))d.img=''});S.last=T0;persist();touch()}return n;
   }
   async function adopt(){                 // samt Fotos eigener Übungen, die unter dem Schlüssel „lokal“ liegen
@@ -245,13 +245,13 @@ const Fit=(()=>{
     return `<div class="card fcard wcard"><div class="fh"><b>Deine Woche</b><span class="pill">${n===1?'1 Tag':n+' Tage'} eingetragen</span></div><div class="d7">${ds.map((d,i)=>F('day|'+d,`<small>${['Mo','Di','Mi','Do','Fr','Sa','So'][i]}</small><i class="${has(d)?'on':''} ${d===t?'now':''}">${has(d)?ic('check',15,3):''}</i>`,'',`aria-label="${new Date(d+'T00:00').toLocaleDateString('de-DE',{weekday:'long'})}, ${has(d)?'eingetragen':'nichts eingetragen'}" ${d>t?'disabled':''}`)).join('')}</div></div>`;
   }
   function tiles(t){
-    const pl=Train.planned(t).filter(p=>!p.del),op=pl.find(p=>!Train.doneOf(t,p.id)),run=Train.getRun(),w=Train.X.week(addDays(t,-dowIdx(t)));let v,x;
+    const pf=d=>Train.planned(d).filter(p=>!p.del&&!Train.X.early(p,d)),pl=pf(t),op=pl.find(p=>!Train.doneOf(t,p.id)),run=Train.getRun(),w=Train.X.week(addDays(t,-dowIdx(t)));let v,x;
     if(run)[v,x]=['Läuft',run.n];
-    else if(op)[v,x]=[(op.list||[]).length?Train.est(op.list)+' Min.':'Heute','Heute: '+op.n];
+    else if(op)[v,x]=[Train.X.pmin(op)?Train.X.pmin(op)+' Min.':'Heute','Heute: '+op.n];
     else if(pl.length)[v,x]=['Geschafft',pl[0].n];
     else{
-      const i=[1,2,3,4,5,6].find(i=>Train.planned(addDays(t,i)).some(p=>!p.del));
-      [v,x]=i?[i===1?'Morgen':new Date(addDays(t,i)+'T00:00').toLocaleDateString('de-DE',{weekday:'long'}),Train.planned(addDays(t,i)).find(p=>!p.del).n]:w.done?[w.done+(w.done===1?' Training':' Trainings'),'diese Woche']:['Loslegen','Plan, Übungen, Verlauf'];
+      const i=[1,2,3,4,5,6].find(i=>pf(addDays(t,i)).length);
+      [v,x]=i?[i===1?'Morgen':new Date(addDays(t,i)+'T00:00').toLocaleDateString('de-DE',{weekday:'long'}),pf(addDays(t,i))[0].n]:w.done?[w.done+(w.done===1?' Training':' Trainings'),'diese Woche']:['Loslegen','Plan, Ziele, Entwicklung'];
     }
     const tr=trend().filter(z=>z.d>=addDays(t,-90)),l=trend().pop(),dw=week(t).dw;let sp='';
     if(tr.length>1){const a=Math.min(...tr.map(z=>z.t)),z1=Math.max(...tr.map(z=>z.t)),d0=+new Date(tr[0].d),d1=+new Date(tr[tr.length-1].d);
@@ -455,7 +455,7 @@ const Fit=(()=>{
       if(sh.t==='r'&&!nutOf(sh.r).full)h+=`<p class="hint">Einige Zutaten sind noch nicht eingerechnet. Der echte Wert liegt höher.</p>`;
       h+=okBtn('Eintragen');
     }else if(k==='free')h=`<div class="lbl" style="margin-top:4px">Was war es?</div><input id="fit-n" type="text" value="${esc(sh.n||'')}" placeholder="z. B. Kantine" aria-label="Was war es?" autocomplete="off">`+inp('fit-k','Kalorien','','z. B. 650')+`<div class="mpick">${[200,400,600,800,1000].map(n=>F('setk|'+n,n,'chip')).join('')}</div><p class="hint" style="margin:10px 0 0">Grobe Hilfe: Snack 200, kleine Mahlzeit 400, normale 600, große 800 bis 1000.</p>`+okBtn('Eintragen');
-    else if(k==='move')h=`<div class="mpick" style="margin-top:4px">${['Krafttraining','Laufen','Radfahren','Schwimmen','Spaziergang','Yoga','Fußball'].map(n=>F('movet|'+n,n,'chip'+(sh.t===n?' on':''))).join('')}</div><div class="lbl">Oder eigene Aktivität</div><input id="fit-n" type="text" value="${esc(sh.t||'')}" aria-label="Aktivität" autocomplete="off">`+inp('fit-min','Minuten',sh.min||45)+`<p class="hint" style="margin:10px 0 0">Bewegung erhöht dein Kalorienziel nicht zusätzlich. Sie steckt schon in deiner Aktivitätsstufe.</p>`+okBtn('Eintragen');
+    else if(k==='move')h=`<div class="mpick" style="margin-top:4px">${['Krafttraining','Laufen','Radfahren','Rudern','Schwimmen','Crosstrainer','Spaziergang','Yoga','Fußball'].map(n=>F('movet|'+n,n,'chip'+(sh.t===n?' on':''))).join('')}</div><div class="lbl">Oder eigene Aktivität</div><input id="fit-n" type="text" value="${esc(sh.t||'')}" aria-label="Aktivität" autocomplete="off">`+`<div class="${Coach.spOf(sh.t)?'two':''}"><div>${inp('fit-min','Minuten',sh.min||45)}</div>${Coach.spOf(sh.t)?`<div>${inp('fit-km',`Strecke in ${SPORT[Coach.spOf(sh.t)].u==='m'?'Metern':'km'} (optional)`,sh.km)}</div>`:''}</div>`+`<p class="hint" style="margin:10px 0 0">Bewegung erhöht dein Kalorienziel nicht zusätzlich. Sie steckt schon in deiner Aktivitätsstufe.</p>`+okBtn('Eintragen');
     else if(k==='body'){const m=day(date).m||{};h=`<p class="hint" style="margin:0">Fülle nur aus, was du messen möchtest.</p><div class="two fmeas">${MEAS.map(([x,n,u])=>`<div>${inp('fm-'+x,n+' ('+u+')',num(m[x])||'')}</div>`).join('')}</div>`+okBtn('Speichern')}
     else if(k==='nut')h=`<b class="fname">${esc(sh.r.name)}</b>${nutCard(sh.r)}`;
     else if(k==='own'){const o=own()[nutNorm(sh.n)]||[];h=`<b class="fname">${esc(sh.n)}</b><p class="hint" style="margin:4px 0 0">Die Werte stehen auf der Packung unter „Nährwerte pro 100 g“. Sie gelten für alle Rezepte und auch für deinen Haushalt.</p>`+inp('fo-k','kcal pro 100 g',o[0])+`<div class="three"><div>${inp('fo-p','Eiweiß g',o[1])}</div><div>${inp('fo-c','Kohlenh. g',o[2])}</div><div>${inp('fo-f','Fett g',o[3])}</div></div>`+inp('fo-g','Gramm pro Stück oder Packung (optional)',o[4])+okBtn('Speichern')}
@@ -504,7 +504,7 @@ const Fit=(()=>{
     if(!$('sheet').hidden)closeSheet();
     render();toastUndo((msg||e.n)+' eingetragen',()=>editDay(d,o=>{o.eat=(o.eat||[]).filter(x=>x.id!==id)}));
   }
-  function addMove(t,min){const d=date,id=uid();editDay(d,o=>{o.move=(o.move||[]).concat({id,t,min})});if(!$('sheet').hidden)closeSheet();render();toastUndo(t+' eingetragen',()=>editDay(d,o=>{o.move=(o.move||[]).filter(x=>x.id!==id)}))}
+  function addMove(t,min,km){const d=date,id=uid(),sp=Coach.spOf(t);editDay(d,o=>{o.move=(o.move||[]).concat(Object.assign({id,t,min},sp?{sp}:{},sp&&km>0?{km}:{}))});if(!$('sheet').hidden)closeSheet();render();toastUndo(t+' eingetragen',()=>editDay(d,o=>{o.move=(o.move||[]).filter(x=>x.id!==id)}))}
   function toggleFav(n){
     const e=(day(date).eat||[]).concat(recent()).find(x=>x.n===n),has=isFav(n);if(!has&&!e)return;
     edit('favs',o=>{o.items=has?(o.items||[]).filter(f=>f.n!==n):(o.items||[]).concat({id:uid(),n,k:num(e.k),p:num(e.p),c:num(e.c),f:num(e.f),...(e.parts?{parts:e.parts}:{})})});
@@ -520,7 +520,7 @@ const Fit=(()=>{
     else if(a==='open')open(v,v==='move'?{t:'Krafttraining'}:{});
     else if(a==='movequick'){const[t,m]=v.split('|');addMove(t,+m)}
     else if(a==='movedel'){const d=date,old=(day(d).move||[]).find(x=>String(x.id)===v);if(!old)return;editDay(d,o=>{o.move=o.move.filter(x=>String(x.id)!==v)});render();toastUndo('Entfernt',()=>editDay(d,o=>{o.move=(o.move||[]).concat(old)}))}
-    else if(a==='movet'){sh.min=val('fit-min');sh.t=v;body()}
+    else if(a==='movet'){sh.min=val('fit-min');sh.km=val('fit-km');sh.t=v;body()}
     else if(a==='weight'){
       const raw=val('fit-w'),w=num(raw);if(raw&&(w<30||w>350)){toast('Bitte ein Gewicht zwischen 30 und 350 kg eintragen.',true);return}
       editDay(date,o=>{if(raw)o.w=r1(w);else delete o.w});render();toast(raw?'Gewicht gespeichert':'Gewicht entfernt',true);
@@ -552,7 +552,7 @@ const Fit=(()=>{
     if(k==='food'){if(Mix.preview(q)){Mix.click('mix','q');return}const a=document.activeElement;if(a&&a.blur)a.blur();return}
     if(k==='amount'){const a=amount();if(!(a.k*a.q>=0)||(sh.t==='f'&&!(num(sh.a)>0))){toast('Bitte eine Menge eintragen.',true);return}addEat(a);return}
     if(k==='free'){const n=val('fit-n')||'Mahlzeit',c=num(val('fit-k'));if(!(c>0&&c<=10000)){toast('Bitte die Kalorien eintragen.',true);return}addEat(Object.assign({n,k:c},sh.m?{m:sh.m,s:sh.s}:{}));return}
-    if(k==='move'){const t=val('fit-n')||'Training',m=Math.round(num(val('fit-min')));if(!(m>0&&m<=1440)){toast('Bitte die Minuten eintragen.',true);return}addMove(t.slice(0,60),m);return}
+    if(k==='move'){const t=val('fit-n')||'Training',m=Math.round(num(val('fit-min')));if(!(m>0&&m<=1440)){toast('Bitte die Minuten eintragen.',true);return}const sp=Coach.spOf(t),km=sp?Train.X.toKm(sp,val('fit-km')):0;addMove(t.slice(0,60),m,km);return}
     else if(k==='body'){const m={};MEAS.forEach(([x])=>{const v=nv('fm-'+x,1,300);if(v)m[x]=r1(v)});editDay(date,o=>{if(Object.keys(m).length)o.m=m;else delete o.m})}
     else if(k==='own'){const c=num(val('fo-k'),-1);if(!(c>=0&&c<=950)){toast('Bitte die Kalorien pro 100 g eintragen (0 bis 950).',true);return}settings.nut=cleanNut(Object.assign({},own(),{[nutNorm(sh.n)]:[c,nv('fo-p',0,100),nv('fo-c',0,100),nv('fo-f',0,100),nv('fo-g',0,5000)]}));saveC()}
     else if(k==='profile'){
@@ -579,7 +579,7 @@ const Fit=(()=>{
     h.setAttribute('x1',p[0]);h.setAttribute('x2',p[0]);h.setAttribute('visibility','visible');
     c.querySelector('.fcap').textContent=p[2];
   }
-  const core={bars,big,moveGoal,query:()=>q,goal,sum,addEat,snz:(k,v)=>{const s=st();if(v){s.snz=Object.assign({},s.snz,{[k]:v});persist()}return(s.snz||{})[k]},prof,num,r1,de,clamp,who,rec,day,edit,editDay,list,dates,F,bar,opts,inp,val,nv,okBtn,waterGoal,open,body,render:()=>render(),sheet:()=>sh,date:()=>date||today(),
+  const core={curW,bars,big,moveGoal,query:()=>q,goal,sum,addEat,snz:(k,v)=>{const s=st();if(v){s.snz=Object.assign({},s.snz,{[k]:v});persist()}return(s.snz||{})[k]},prof,num,r1,de,clamp,who,rec,day,edit,editDay,list,dates,F,bar,opts,inp,val,nv,okBtn,waterGoal,open,body,render:()=>render(),sheet:()=>sh,date:()=>date||today(),
     title:k=>{$('sh-title').textContent=TITLE[k]||Train.TITLE[k]},show:(s,d)=>{seg=s;if(d)date=d;go('fit')}};
   return{core,home:()=>{if(view==='train')seg='train';else{seg='today';date=today()}go('fit')},images,closed:()=>{const s=sh;sh={};Train.closed(s);if(s.k==='learn')Learn.closed();else Games.closed(s.k)},render:renderFit,click,submit,input,hover,sync,moreHTML,nutCard,kcalTxt,exportData,importData,calc};
 })();

@@ -50,22 +50,20 @@ const WX=[
  {id:'kneechest',n:'Knie zur Brust',g:'Dehnen',m:'t',s:2,v:30,r:10,a:'P',p:[[180,-25,-10,0,0,-118,10]],t:'Rückenlage. Ein Knie zur Brust ziehen, das andere Bein bleibt lang. Satz 1 links, Satz 2 rechts.'},
  {id:'calf',n:'Wade dehnen',g:'Dehnen',m:'t',s:2,v:30,r:10,prop:'wandr',p:[[-72,-5,-5,58,104,112,112]],t:'Hände an die Wand, hinteres Bein gestreckt, Ferse bleibt am Boden. Satz 1 links, Satz 2 rechts.'},
  {id:'run',n:'Laufen',g:'Cardio',m:'t',s:1,v:1200,r:0,a:'P',p:[[-80,125,20,35,112,122,185,50,-35],[-80,50,-35,122,185,35,112,125,20]],t:'Locker loslaufen. Du solltest dich noch unterhalten können.'},
- {id:'walk',n:'Zügig gehen',g:'Cardio',m:'t',s:1,v:1800,r:0,a:'P',p:[[-88,112,88,70,82,108,122,70,50],[-88,70,50,108,122,70,82,112,88]],t:'Aufrecht und zügig, Arme schwingen mit.'}
+ {id:'walk',n:'Zügig gehen',g:'Cardio',m:'t',s:1,v:1800,r:0,a:'P',p:[[-88,112,88,70,82,108,122,70,50],[-88,70,50,108,122,70,82,112,88]],t:'Aufrecht und zügig, Arme schwingen mit.'},
+ {id:'bike',n:'Radfahren',g:'Cardio',m:'t',s:1,v:1800,r:0,t:'Sattel so einstellen, dass das Knie unten fast gestreckt ist. Gleichmäßig treten, Schultern locker. Draußen oder auf dem Ergometer.'},
+ {id:'rower',n:'Rudern',g:'Cardio',m:'t',s:1,v:1200,r:0,t:'Reihenfolge beim Ziehen: Beine, Rücken, Arme. Beim Vorrollen umgekehrt. Rücken gerade, Griff zu den unteren Rippen.'},
+ {id:'swim',n:'Schwimmen',g:'Cardio',m:'t',s:1,v:1800,r:0,t:'Lang im Wasser liegen, ruhig ausatmen. Kraul, Brust oder Rücken, ganz wie du magst.'},
+ {id:'cross',n:'Crosstrainer',g:'Cardio',m:'t',s:1,v:1500,r:0,t:'Aufrecht stehen, Fersen möglichst aufsetzen, Arme aktiv mitnehmen. Nicht auf die Griffe stützen.'}
 ];
 const WX_MAP=new Map(WX.map(e=>[e.id,e]));
-/* Vorlagen: [Name, Art, Wochentage, Übungen] */
-const WX_TPL=[
- ['Ganzkörper zu Hause','Kraft',['squat','pushup','bridge','birddog','lunge','plank'],'Ohne Geräte'],
- ['Kraft mit Hanteln','Kraft',['rdl','bench','row','press','curl','triceps'],'Hanteln und Bank'],
- ['Stretching für den Alltag','Stretching',['cat','child','dog','hipflexor','quad','calf','forward'],'Matte reicht'],
- ['Rücken und Core','Core',['cat','birddog','deadbug','superman','plank','child'],'Matte reicht'],
- ['Push: Brust, Schultern, Trizeps','Kraft',['dbbench','press','fly','lateral','skull'],'Hanteln und Bank'],
- ['Pull: Rücken und Bizeps','Kraft',['bbrow','chinup','revfly','shrug','hammer'],'Hanteln und Stange'],
- ['Beine und Po','Kraft',['bbsquat','rdl','lunge','bridge','calfraise'],'Hanteln']
-];
 /* Muskeln je Übung: Hauptmuskeln|helfende Muskeln. Die Bilder in img/ sind aus demselben 3D-Modell gerechnet (siehe img/LIZENZ.md). */
 const WX_MU={chest:'Brust',lats:'Breiter Rücken',traps:'Nacken',rhomb:'Oberer Rücken',lower:'Unterer Rücken',fdelt:'Vordere Schulter',sdelt:'Seitliche Schulter',rdelt:'Hintere Schulter',biceps:'Bizeps',triceps:'Trizeps',fore:'Unterarme',abs:'Gerader Bauch',obl:'Seitlicher Bauch',hipf:'Hüftbeuger',glute:'Gesäß',quads:'Vorderer Oberschenkel',hams:'Hinterer Oberschenkel',add:'Innerer Oberschenkel',calf:'Waden',shin:'Schienbein'};
 const WX_HI={
+ rower:'lats quads rhomb|glute hams lower biceps',
+ bike:'quads glute|hams calf',
+ swim:'lats sdelt rdelt|triceps chest abs glute',
+ cross:'quads glute|hams calf lats chest',
  squat:'quads glute|hams add lower',
  lunge:'quads glute|hams calf',
  wallsit:'quads|glute',

@@ -50,7 +50,7 @@ calf:{az:118,pro:1,hand:-90,ft:0,ft2:0,wandr:1,hi:{calf:1,hams:.5}},
 run:{az:52,pro:.5,ft:[-15,40],ft2:[40,-15],anc:'P',grip:.6,hi:{quads:1,hams:1,calf:1,glute:.5}},
 walk:{az:52,pro:.5,ft:[-15,35],ft2:[35,-15],anc:'P',grip:.35,hi:{quads:1,calf:1,hams:.5,glute:.5}}};
 const at=(v,i,d)=>v===undefined?d:Array.isArray(v)?v[i]??v[0]:v;
-module.exports=WX.map(e=>{const x=X[e.id];if(!x)throw e.id;const P=e.p.map((a,i)=>{const[t,ua,fa,th,sh]=a,pel=at(x.pel,i,t),che=at(x.che,i,t);
+module.exports=WX.filter(e=>e.p).map(e=>{const x=X[e.id];if(!x)throw e.id;const P=e.p.map((a,i)=>{const[t,ua,fa,th,sh]=a,pel=at(x.pel,i,t),che=at(x.che,i,t);
  const side=(ua,fa,th,sh,n)=>({ua,fa,ub:at(x.ub,i,10),fb:at(x.fb,i,0),pro:x.pro,el:at(x.el2,i,0),grip:x.grip||0,hand:at(n&&x['hand2']!==undefined?x.hand2:x.hand,i),th,sh,tb:at(x.tb,i,5),ft:at(n&&x.ft2!==undefined?x.ft2:x.ft,i,0),toe:at(n&&x.toe2!==undefined?x.toe2:x.toe,i)});
  const S0=[ua,fa,th,sh],S1=[a[7]??ua,a[8]??fa,a[5]??th,a[6]??sh];if(x.swap)return{pel,che,lum:pel,hea:che,l:side(...S1,1),r:side(...S0,0)};return{pel,che,lum:at(x.lum,i,(pel+che)/2),hea:at(x.hea,i,che),l:side(ua,fa,th,sh,0),r:side(a[7]??ua,a[8]??fa,a[5]??th,a[6]??sh,1)}});
  return Object.assign({},x,{id:e.id,n:e.n,P,anc:x.anc||(e.a==='H'||e.a==='P'?e.a:'F')})});
