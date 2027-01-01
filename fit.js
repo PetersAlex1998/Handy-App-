@@ -192,13 +192,14 @@ const Fit=(()=>{
   function kcalTxt(r){const n=nutOf(r);return n.ok?(n.full?'ca. ':'mind. ')+kc(n.pp.k)+' kcal':''}
   function nutCard(r){
     const n=nutOf(r);
-    if(!r.ings||!r.ings.length)return `<div class="card nutc"><b>Nährwerte</b><p class="hint" style="margin:6px 0 0">Trage Zutaten mit Mengen ein, dann rechnet die App die Nährwerte aus.</p></div>`;
+    if(!n.book&&(!r.ings||!r.ings.length))return `<div class="card nutc"><b>Nährwerte</b><p class="hint" style="margin:6px 0 0">Trage Zutaten mit Mengen ein, dann rechnet die App die Nährwerte aus.</p></div>`;
     const row=(l,a,b,u)=>`<tr><th scope="row">${l}</th><td>${a} ${u}</td><td>${b} ${u}</td></tr>`,g=x=>de(Math.round(x));
     const gl=goal().kcal;
-    let h=`<div class="card nutc"><table><caption>Nährwerte (Schätzung)</caption><thead><tr><td></td><th scope="col">Pro Portion</th><th scope="col">Ganzes Rezept</th></tr></thead><tbody>${row('Energie',kc(n.pp.k),kc(n.total.k),'kcal')}${row('Eiweiß',g(n.pp.p),g(n.total.p),'g')}${row('Kohlenhydrate',g(n.pp.c),g(n.total.c),'g')}${row('Fett',g(n.pp.f),g(n.total.f),'g')}</tbody></table>`;
+    let h=`<div class="card nutc"><table><caption>${n.book?'Nährwerte laut Buch':'Nährwerte (Schätzung)'}</caption><thead><tr><td></td><th scope="col">Pro Portion</th><th scope="col">Ganzes Rezept</th></tr></thead><tbody>${row('Energie',kc(n.pp.k),kc(n.total.k),'kcal')}${row('Eiweiß',g(n.pp.p),g(n.total.p),'g')}${row('Kohlenhydrate',g(n.pp.c),g(n.total.c),'g')}${row('Fett',g(n.pp.f),g(n.total.f),'g')}</tbody></table>`;
     if(gl&&n.ok)h+=`<p class="hint" style="margin:8px 0 0">Eine Portion sind etwa ${Math.round(n.pp.k/gl*100)} % deines Tagesziels.</p>`;
     if(n.unknown.length)h+=`<div class="nutw"><b>Noch nicht eingerechnet</b><p>Diese Zutaten kenne ich nicht. Tippe eine an und trage die Werte von der Packung ein.</p><div class="mpick">${n.unknown.map(x=>`<button type="button" class="chip" data-f="own|${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`;
     if(n.noAmt.length)h+=`<div class="nutw"><b>Menge fehlt oder ist unklar</b><p>${n.noAmt.map(esc).join(', ')}. Trage im Rezept eine Menge ein, am besten in Gramm.</p></div>`;
+    if(n.book)return h+`<p class="hint" style="margin:8px 0 0">Im Buch angegeben pro ${esc(n.book)}. Änderst du die Zutaten, passe auch die Zeile „Nährwerte laut Buch“ in der Zubereitung an oder lösche sie. Dann rechnet die App wieder selbst.</p></div>`;
     h+=`<details class="tbl"><summary>So ist gerechnet</summary><table><thead><tr><th>Zutat</th><th>Menge</th><th>kcal</th></tr></thead><tbody>${n.rows.map(x=>`<tr><td>${esc(x.name)}${x.as!==x.name?`<small>gerechnet als ${esc(x.as)}</small>`:''}</td><td>${de(Math.round(x.g))} g</td><td>${de(Math.round(x.k))}</td></tr>`).join('')}</tbody></table><p class="hint" style="margin:8px 0 0">Richtwerte für das ganze Rezept, bezogen auf rohe Zutaten. Marken und Größen weichen ab.</p></details></div>`;
     return h;
   }
@@ -216,38 +217,73 @@ const Fit=(()=>{
     const t=today(),isT=date===t;
     if(isT)Guide.seen();
     setTop({today:isT?Guide.hello():'Rückblick',train:'Training',streak:'Dein Weg',hist:'Verlauf'}[seg],{today:isT?Guide.line():'Hier kannst du nachtragen',train:'Dein Trainingsplan',streak:'Jeden Tag ein bisschen besser',hist:'So entwickelst du dich'}[seg]);
+    if(seg==='today')dayTop(isT);
     let h=`<div class="seg">${[['today','Tag'],['train','Training'],['streak','Weg'],['hist','Verlauf']].map(([k,n])=>`<button data-f="seg|${k}" class="${seg===k?'on':''}">${n}</button>`).join('')}</div>`+banner();
     h+=seg==='today'?dayHTML(t,isT):seg==='train'?Train.trainHTML():seg==='streak'?Train.pathHTML():histHTML();
     h+=`<p class="hint" style="margin:22px 2px 0;text-align:center">${statusTxt()}</p>`;
     $('view').innerHTML=h;
   }
+  const dinner=o=>meals.find(m=>m.date===date&&m.slot==='A'&&!(o.eat||[]).some(e=>e.m===m.id));
+  // Überschrift als Antwort: Was geht heute noch, und passt das geplante Abendessen?
+  function dayTop(isT){
+    const g=goal().kcal,o=day(date);
+    $('crumb').innerHTML=`<span class="cdate">${new Date(date+'T00:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</span>`;
+    if(!isT||!g)return;
+    const left=g-Math.round(sum(date).k),pm=dinner(o),r=pm&&pm.rid?recOf(pm.rid):null,n=r?nutOf(r):null,k=n&&n.ok?Math.round(n.pp.k):0;
+    const sub=(t,x)=>{$('h1').textContent=t;$('sub').textContent=x;$('sub').hidden=!x};
+    if(left<0)sub(`${de(-left)} kcal über dem Ziel.`,'Ein Tag entscheidet nichts. Der Wochenschnitt zählt.');
+    else sub(`Noch ${de(left)} kcal.`+(k&&n.full?k<=left?'\nDein Abendessen passt.':`\nMit Abendessen ${de(k-left)} drüber.`:''),pm?`Heute Abend: ${pm.title}${k?` · ${n.full?'':'mind. '}${de(k)} kcal`:''}`:Guide.line());
+  }
+  function heroHTML(s,g){
+    const k=Math.round(s.k),C=364.4,a=g.kcal?clamp(s.k/g.kcal,0,1):0,gr=x=>de(Math.round(x))+' g';
+    return `<section class="day0"><div class="d0"><div class="ring" role="img" aria-label="${de(k)} ${g.kcal?'von '+de(g.kcal)+' ':''}Kilokalorien gegessen"><svg viewBox="0 0 132 132" fill="none" stroke-width="11"><circle cx="66" cy="66" r="58" class="rt"/>${a>.004?`<circle cx="66" cy="66" r="58" class="rv" stroke-dasharray="${r1(a*C)} 400" transform="rotate(-90 66 66)"/>`:''}</svg><div><b>${de(k)}</b><small>${g.kcal?'von '+de(g.kcal):'kcal'}</small></div></div>
+      <div class="mac"><div><b>Eiweiß</b><span>${g.prot?de(Math.round(s.p))+' von '+g.prot+' g':gr(s.p)}</span></div>${g.prot?bar(s.p,g.prot,'Eiweiß'):''}<div><span>Kohlenhydr.</span><span>${gr(s.c)}</span></div><div><span>Fett</span><span>${gr(s.f)}</span></div></div></div>${F('open|food',ic('plus',19,2.4)+' Essen eintragen','d0b')}</section>`;
+  }
+  function weekCard(t){
+    const mon=addDays(t,-dowIdx(t)),ds=[...Array(7)].map((_,i)=>addDays(mon,i)),has=d=>(day(d).eat||[]).length>0,n=ds.filter(has).length;
+    return `<div class="card fcard wcard"><div class="fh"><b>Deine Woche</b><span class="pill">${n===1?'1 Tag':n+' Tage'} eingetragen</span></div><div class="d7">${ds.map((d,i)=>F('day|'+d,`<small>${['Mo','Di','Mi','Do','Fr','Sa','So'][i]}</small><i class="${has(d)?'on':''} ${d===t?'now':''}">${has(d)?ic('check',15,3):''}</i>`,'',`aria-label="${new Date(d+'T00:00').toLocaleDateString('de-DE',{weekday:'long'})}, ${has(d)?'eingetragen':'nichts eingetragen'}" ${d>t?'disabled':''}`)).join('')}</div></div>`;
+  }
+  function tiles(t){
+    const pl=Train.planned(t).filter(p=>!p.del),op=pl.find(p=>!Train.doneOf(t,p.id)),run=Train.getRun();let v,x,b;
+    if(run)[v,x,b]=['Läuft',run.n,F('resume','Weiter','tgo')];
+    else if(op)[v,x,b]=[(op.list||[]).length?Train.est(op.list)+' Min.':'Heute',op.n,(op.list||[]).length?F('start|'+op.id,'Starten','tgo'):F('tdone|'+op.id,'Erledigt','tgo')];
+    else if(pl.length)[v,x,b]=['Geschafft',pl[0].n,F('seg|train','Ansehen','tgo')];
+    else{
+      const i=[1,2,3,4,5,6].find(i=>Train.planned(addDays(t,i)).some(p=>!p.del)),nx=i&&Train.planned(addDays(t,i)).find(p=>!p.del);
+      [v,x,b]=i?[i===1?'Morgen':new Date(addDays(t,i)+'T00:00').toLocaleDateString('de-DE',{weekday:'long'}),nx.n,F('seg|train','Ansehen','tgo')]:['Kein Plan','In zwei Minuten angelegt',F('seg|train','Anlegen','tgo')];
+    }
+    const tr=trend().filter(z=>z.d>=addDays(t,-90)),l=trend().pop(),dw=week(t).dw;let sp='';
+    if(tr.length>1){const a=Math.min(...tr.map(z=>z.t)),z1=Math.max(...tr.map(z=>z.t)),d0=+new Date(tr[0].d),d1=+new Date(tr[tr.length-1].d);
+      sp=`<svg viewBox="0 0 140 36" fill="none" aria-hidden="true"><polyline points="${tr.map(z=>r1(4+(+new Date(z.d)-d0)/(d1-d0)*132)+','+r1(z1-a<.05?18:5+(z1-z.t)/(z1-a)*26)).join(' ')}"/></svg>`}
+    return `<div class="tl2"><div class="tt blue"><b>Training</b><strong>${v}</strong><small>${esc(x)}</small>${b}</div>${F('seg|hist',`<b>Gewicht</b><strong>${l?de(l.t,1)+' kg':'–'}</strong><small>${!l?'Noch kein Eintrag':dw===null?'Trend':(dw>0?'+':dw<0?'−':'±')+de(Math.abs(dw),1)+' kg in 7 Tagen'}</small>${sp}`,'tt green','aria-label="Gewichtsverlauf öffnen"')}</div>`;
+  }
   function dayHTML(t,isT){
     const o=day(date),g=goal(),s=sum(date),p=prof(),rest=g.kcal-s.k;
-    const lbl=isT?'Heute':date===addDays(t,-1)?'Gestern':new Date(date+'T00:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
-    let h=`<div class="wk-nav">${F('date|-1',ic('chevL',20,2),'','aria-label="Tag zurück"')}<b>${lbl}</b>${F('date|1',ic('chevR',20,2),'','aria-label="Tag vor" '+(isT?'disabled':''))}</div>`;
-    if(isT)h+=Guide.html();
+    const lbl=date===addDays(t,-1)?'Gestern':new Date(date+'T00:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
+    const back=F('date|-1',ic('chevL',20,2),'','aria-label="Tag zurück"');
+    let h=isT?'':`<div class="wk-nav">${back}<b>${lbl}</b>${F('date|1',ic('chevR',20,2),'','aria-label="Tag vor"')}</div>`;
+    h+=heroHTML(s,g);
+    if(isT)h+=Guide.html()+Train.todayHTML('run');
     h+=Train.quickHTML();
     if(isT){
-      h+=Train.todayHTML('run');
       if(!Train.focus().length)h+=Train.restHTML();
-      const pm=meals.find(m=>m.date===date&&m.slot==='A'&&!(o.eat||[]).some(e=>e.m===m.id));
-      h+=(more?'':F('open|food',`<span><b>${kc(g.kcal?Math.abs(rest):s.k)}</b> kcal ${g.kcal?rest>=0?'übrig':'über dem Ziel':'gegessen'}${pm?`<small>Heute Abend: ${esc(pm.title)}</small>`:''}</span><i>${ic('plus',18,2.2)}</i>`,'kline','aria-label="Essen eintragen"')+(o.eat||[]).map(e=>F('entry|'+e.id,`<span>${SN[e.s]?`<small>${SN[e.s]}</small>`:''}${esc(e.n)}</span><b>${de(Math.round(num(e.k)*num(e.q,1)))}</b><i>${ic('edit',16,2)}</i>`,'eline',`aria-label="${esc(e.n)} ändern"`)).join(''))
-        +F('more',(more?'Weniger zeigen':'Alles für heute')+' '+ic(more?'x':'chevR',16,2),'btn',`aria-expanded="${more}"`)+(more?'':Learn.row());
+      if(!more&&(o.eat||[]).length)h+=`<div class="card fcard elist"><div class="fh"><b>Heute gegessen</b></div>${o.eat.map(e=>F('entry|'+e.id,`<span>${esc(e.n)}${SN[e.s]?`<small>${SN[e.s]}</small>`:''}</span><b>${de(Math.round(num(e.k)*num(e.q,1)))}</b><i>${ic('edit',16,2)}</i>`,'eline',`aria-label="${esc(e.n)} ändern"`)).join('')}</div>`;
+      h+=weekCard(t)+tiles(t)+F('more',(more?'Weniger zeigen':'Alles für heute')+' '+ic(more?'x':'chevR',16,2),'btn',`aria-expanded="${more}"`)+(more?'':Learn.row())+F('date|-1',ic('chevL',16,2)+' Gestern nachtragen','link yback');
       if(!more)return h;
     }
     if(!isT||Train.focus().length)h+=Train.restHTML();
     if(!g.kcal&&!isT)h+=`<div class="nudge next"><div class="nh"><span class="ni">${ic('flame',18,2)}</span><b>Dein Kalorienziel fehlt noch</b></div><p>Fünf Angaben, dann rechnet die App dein persönliches Tagesziel aus.</p><div class="na">${F('open|profile','Ziel einrichten','nbtn main')}</div></div>`;
     // Essen
     h+=`<div class="card fcard">`;
-    if(g.kcal)h+=`<div class="fbig">${rest>=0?kc(rest):kc(-rest)}<small>kcal ${rest>=0?'übrig':'über dem Ziel'}</small></div>${bar(s.k,g.kcal,'Kalorien')}<div class="fmeta"><span>${kc(s.k)} von ${de(g.kcal)} kcal</span><span>Eiweiß ${de(Math.round(s.p))}${g.prot?' von '+g.prot:''} g</span></div>${rest<-50?`<p class="hint" style="margin:8px 0 0">Ein Tag entscheidet nichts. Der Wochenschnitt zählt.</p>`:''}`;
-    else h+=`<div class="fbig">${kc(s.k)}<small>kcal gegessen</small></div>`;
+    h+=`<div class="fh"><b>Essen</b>${g.kcal?`<span>${de(Math.abs(g.kcal-Math.round(s.k)))} kcal ${rest>=0?'übrig':'über dem Ziel'}</span>`:''}</div>`;
+    if(!(o.eat||[]).length)h+=`<p class="hint" style="margin:8px 0 0">Noch nichts eingetragen.</p>`;
     const eaten=new Set((o.eat||[]).map(e=>e.m).filter(Boolean));
     const pl=meals.filter(m=>m.date===date&&!eaten.has(m.id)).sort((a,b)=>'FMA'.indexOf(a.slot)-'FMA'.indexOf(b.slot));
     h+=pl.map(m=>{const r=m.rid?recOf(m.rid):null,k=r?kcalTxt(r):'';return `<div class="fplan"><span><small>${SLOTL[m.slot]} geplant</small><b>${esc(m.title)}</b><small>${k?k+' pro Portion':'Nährwerte unbekannt'}</small></span>${F('eatplan|'+m.id,ic('check',16,2.6)+' Gegessen','nbtn main')}</div>`}).join('');
     h+=(o.eat||[]).map(e=>`<div class="feat">${F('entry|'+e.id,`<span>${esc(e.n)}${num(e.q,1)!==1?` <small>${de(e.q,2)}×</small>`:''}</span><b>${de(Math.round(num(e.k)*num(e.q,1)))}</b>`,'fent')}</div>`).join('');
     if(num(o.cola)>0&&p.colaZero!==true)h+=`<div class="feat"><span class="fent"><span>Cola, ${de(o.cola)} ml</span><b>${de(Math.round(num(o.cola)*.42))}</b></span></div>`;
     if(isT&&new Date().getHours()<20&&!Guide.has(o,'A')&&!meals.some(m=>m.date===date&&m.slot==='A'))h+=`<button type="button" class="link" data-madd="${date}|A" style="margin-top:12px">Abendessen für heute planen</button>`;
-    h+=F('open|food',ic('plus',18,2.2)+' Essen eintragen','btn main')+((o.eat||[]).length?F('full|'+date,o.full?ic('check',16,2.6)+' Tag vollständig':'Das war alles','btn',`aria-pressed="${!!o.full}"`):'')+`</div>`;
+    h+=((o.eat||[]).length?F('full|'+date,o.full?ic('check',16,2.6)+' Tag vollständig':'Das war alles','btn',`aria-pressed="${!!o.full}"`):'')+`</div>`;
     h+=Train.todayHTML('cards');
     // Bewegung
     const wm=weekMins(date),mg=moveGoal();
@@ -321,13 +357,23 @@ const Fit=(()=>{
   const isFav=n=>favs().some(f=>f.n===n);
   function recent(){const m=new Map();last(30).reverse().forEach(d=>(day(d).eat||[]).slice().reverse().forEach(e=>{if(!m.has(e.n))m.set(e.n,e)}));return[...m.values()]}
   const perGram=e=>({k:e.k/100,p:e.p/100,c:e.c/100,f:e.f/100});
+  // Was in den letzten 30 Tagen mindestens zweimal vorkam. Reine Schätzungen nach Größe zählen nicht.
+  function often(){
+    const m=new Map();last(30).forEach(d=>(day(d).eat||[]).forEach(e=>{if(!/^(Ganzer Tag, geschätzt|(Frühstück|Mittagessen|Abendessen|Mahlzeit), (klein|normal|groß))$/.test(e.n))m.set(e.n,(m.get(e.n)||0)+1)}));
+    return recent().filter(e=>m.get(e.n)>1&&!isFav(e.n)).sort((a,b)=>m.get(b.n)-m.get(a.n)).slice(0,4);
+  }
+  function plannedHTML(){
+    const got=new Set((day(date).eat||[]).map(e=>e.m).filter(Boolean));
+    return meals.filter(m=>m.date===date&&!got.has(m.id)).sort((a,b)=>'FMA'.indexOf(a.slot)-'FMA'.indexOf(b.slot)).map(m=>{const r=m.rid?recOf(m.rid):null,n=r?nutOf(r):null;
+      return `<div class="pmeal"><small>${{F:'Frühstück',M:'Mittagessen',A:'Abendessen'}[m.slot]} geplant</small><b>${esc(m.title)}</b><small>${n&&n.ok?`1 Portion · ${kcalTxt(r)} · ${de(Math.round(n.pp.p))} g Eiweiß`:'Nährwerte unbekannt, du trägst nur die Kalorien ein'}</small>${F('eatplan|'+m.id,ic('check',18,2.6)+' Gegessen','d0b')}</div>`}).join('');
+  }
   function foodList(){
     const s=nutNorm(q),hit=n=>nutNorm(n).includes(s);
     const row=(a,n,sub,k,fav)=>`<div class="ffood">${F(a,`<span class="st"><b>${esc(n)}</b><small>${sub}</small></span><span class="stag">${k}</span>`,'srow')}${fav===undefined?'':F('fav|'+n,ic('star',20,isFav(n)?2.6:1.6),'fstar'+(isFav(n)?' on':''),`aria-label="Favorit" aria-pressed="${isFav(n)}"`)}</div>`;
-    const fv=favs().filter(f=>!s||hit(f.n)),rc=recent().filter(e=>!isFav(e.n)&&(!s||hit(e.n))).slice(0,s?5:8);
-    let h=s?Mix.preview(q):F('mix|',ic('plus',18,2.2)+' Mahlzeit aus Zutaten eintragen','btn main');
+    const fv=favs().filter(f=>!s||hit(f.n)),of=s?[]:often(),rc=recent().filter(e=>!isFav(e.n)&&!of.includes(e)&&(!s||hit(e.n))).slice(0,s?5:8);
+    let h=s?Mix.preview(q):plannedHTML()+(of.length?`<div class="lbl">Isst du oft</div><div class="often">${of.map(e=>F('log|rec|'+e.n,`${ic('plus',14,2.4)}<span>${esc(e.n)}<small>${kc(num(e.k))} kcal</small></span>`)).join('')}</div>`:'');
     const ds=s?DISHES.map((x,i)=>[x,i]).filter(([x])=>s.split(' ').filter(w=>w.length>2||w===s).every(w=>nutNorm(x[0]).includes(w))).slice(0,6):[];
-    if(!s)h+=`<div class="lbl">Schnell nach Größe</div><div class="a3">${[[400,'Klein'],[600,'Normal'],[850,'Groß']].map(([k,n])=>F(`gsize|${date===today()?Guide.asked()||Guide.slotNow():''}|${k}`,`${n}<small>${k} kcal</small>`,'abtn')).join('')}</div>`;
+    if(!s)h+=`<div class="lbl">Schnell nach Größe</div><div class="a3">${[[400,'Klein'],[600,'Normal'],[850,'Groß']].map(([k,n])=>F(`gsize|${date===today()?Guide.asked()||Guide.slotNow():''}|${k}`,`${n}<small>${k} kcal</small>`,'abtn')).join('')}</div>`+F('mix|',ic('plus',18,2.2)+' Aus Zutaten zusammenstellen','btn');
     if(ds.length)h+=`<div class="lbl">Fertige Gerichte</div>`+ds.map(([x,i])=>row('log|dish|'+i,x[0].split('~')[0],x[1],kc(x[2])+' kcal')).join('');
     if(fv.length)h+=`<div class="lbl">Favoriten</div>`+fv.map(f=>row('log|fav|'+f.id,f.n,'Ein Tipp trägt es ein',kc(f.k)+' kcal',1)).join('');
     if(rc.length)h+=`<div class="lbl">Zuletzt gegessen</div>`+rc.map(e=>row('log|rec|'+e.n,e.n,'Ein Tipp trägt es ein',kc(e.k)+' kcal',1)).join('');
@@ -338,7 +384,7 @@ const Fit=(()=>{
       if(fs.length)h+=`<div class="lbl">Lebensmittel</div>`+fs.map(x=>row('pick|f|'+x.n,x.n,'pro 100 g',de(Math.round(x.e.k))+' kcal')).join('');
       if(h&&!ds.length&&!fv.length&&!rc.length&&!rs.length&&!fs.length)return h;
       if(!ds.length&&!fv.length&&!rc.length&&!rs.length&&!fs.length)h+=`<p class="hint" style="margin-top:12px">Dazu finde ich nichts. Trag einfach die Kalorien ein.</p>`;
-    }else if(!fv.length&&!rc.length)h+=`<p class="hint" style="margin-top:12px">Tippe oben ein, was du gegessen hast, zum Beispiel „Banane“ oder den Namen eines Rezepts. Was du öfter isst, steht danach direkt hier.</p>`;
+    }else if(!fv.length&&!rc.length&&!of.length)h+=`<p class="hint" style="margin-top:12px">Tippe oben ein, was du gegessen hast, zum Beispiel „Banane“ oder den Namen eines Rezepts. Was du öfter isst, steht danach direkt hier.</p>`;
     return h+F('free',s?`Nur Kalorien für „${esc(q.trim())}“`:'Nur Kalorien eintragen','btn');
   }
   function amount(){
@@ -420,6 +466,7 @@ const Fit=(()=>{
     if(a==='seg'){seg=v;window.scrollTo(0,0);render()}
     else if(a==='more'){more=!more;render()}
     else if(a==='date'){date=addDays(date,+v);if(date>today())date=today();render()}
+    else if(a==='day'){if(v<=today()){date=v;window.scrollTo(0,0);render()}}
     else if(a==='by'){$('fp-by').value=+v?addDays(today(),+v*7):'';calcView()}
     else if(a==='replan'){const w=curW();if(w)edit('profile',o=>{o.from=today();o.w0=w});render();toast('Plan ab heute neu berechnet',true)}
     else if(a==='open')open(v,v==='move'?{t:'Krafttraining'}:{});
