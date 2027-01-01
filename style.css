@@ -709,3 +709,4 @@ h1{font-size:27px;font-weight:600;font-style:normal;letter-spacing:-.5px;white-s
 .qt.on .qb{background:var(--olive);color:var(--text)}.qt.on .qb small{color:var(--msoft)}.qt.fo .qb{min-height:104px;border-color:transparent!important;border-radius:24px}.qb{border-radius:22px}
 .fplan{background:var(--peach)}.wsb .btn{font-size:14.5px;padding:12px 6px;white-space:nowrap}.dcard.today .dempty{background:rgba(220,228,246,.35)}
 @media (max-width:350px){.mac>div>span:first-child{font-size:13px}.mac span:last-child{font-size:12px}h1{font-size:24px}}
+.nudge{border-left:0}
