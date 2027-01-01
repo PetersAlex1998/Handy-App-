@@ -277,7 +277,7 @@ const Train=(()=>{
   function renderRun(){
     const r=getRun();if(!r){view='fit';return Fit.render()}
     if(!tick)tick=setInterval(onTick,200);
-    setTop(r.n,'',{back:'Fit'});
+    setTop(r.n,'',{back:'Heute'});
     if(r.end){$('view').innerHTML=endHTML(r);return}
     const x=r.list[r.i],e=exOf(x.ex),cur=x.sets.findIndex(s=>!s.ok),pa=past(x.ex,1)[0],mn=inMin(e),kg=hasKg(e);
     let h=`<div class="rprog">${r.list.map((y,k)=>`<i class="${full(y)?'g':''}${k===r.i?' now':''}"></i>`).join('')}</div><div class="fmeta"><span>Übung ${r.i+1} von ${r.list.length}</span><span id="rt-el">${clock((Date.now()-r.t0)/1000)}</span></div>`;

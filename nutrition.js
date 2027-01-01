@@ -374,6 +374,12 @@ function nutGrams(e,q,u){
   const w=e.u[u||'Stk']!==undefined?e.u[u||'Stk']:NUT_DEF[u];
   return w===undefined?null:q*w;
 }
+/* Steht in der Notiz „Nährwerte laut Buch pro Portion: ca. 660 kcal, 52 g Eiweiß, …“, gelten diese Werte statt der Schätzung */
+function nutBook(r){
+  const m=/Nährwerte laut Buch pro ([^:\n]+):([^\n]*)/.exec(r.note||'');if(!m)return null;
+  const v=u=>{const x=new RegExp('(\\d[\\d.]*(?:,\\d+)?)\\s*'+u).exec(m[2]);return x?+x[1].replace(/\.(?=\d{3}(?!\d))/g,'').replace(',','.'):0};
+  const k=v('kcal');return k>0&&k<5000?{per:m[1].trim(),pp:{k,p:v('g Eiweiß'),c:v('g Kohlenhydrate'),f:v('g Fett')}}:null;
+}
 /* Ganzes Rezept: Summe, je Portion, dazu alles, was nicht oder nur ohne Menge zählt */
 function nutRecipe(r,own){
   const t={k:0,p:0,c:0,f:0},rows=[],unknown=[],noAmt=[];
@@ -386,6 +392,8 @@ function nutRecipe(r,own){
     t.k+=x.k;t.p+=e.p*g/100;t.c+=e.c*g/100;t.f+=e.f*g/100;rows.push(x);
   });
   const n=Math.max(1,r.portions||1),pp={k:t.k/n,p:t.p/n,c:t.c/n,f:t.f/n};
+  const b=nutBook(r);
+  if(b)return{total:{k:b.pp.k*n,p:b.pp.p*n,c:b.pp.c*n,f:b.pp.f*n},pp:b.pp,rows,unknown:[],noAmt:[],ok:true,full:true,book:b.per};
   return{total:t,pp,rows,unknown,noAmt,ok:rows.some(x=>x.k>0),full:!unknown.length&&!noAmt.length};
 }
 function nutSuggest(q,limit){
