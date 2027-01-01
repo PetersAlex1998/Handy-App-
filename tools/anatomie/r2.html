@@ -62,5 +62,5 @@ const floor=new T.Mesh(new T.PlaneGeometry(12,12),new T.ShadowMaterial({opacity:
 window.fl=v=>{floor.visible=v};
 window.cam3=(w,h,az,el,cx,cy,cz,half,H)=>{R.setPixelRatio(1);R.setSize(w,h);const f=14,cam=new T.PerspectiveCamera(f*2,w/h,.1,40),D=half/Math.tan(f*D2),A=az*D2,E2=el*D2;cam.position.set(cx+Math.sin(A)*Math.cos(E2)*D,cy+Math.sin(E2)*D,cz+Math.cos(A)*Math.cos(E2)*D);cam.lookAt(cx,cy,cz);K.forEach((l,q)=>{l.position.copy(K0[q]).applyAxisAngle(new T.Vector3(0,1,0),A).add(new T.Vector3(cx,1,cz));l.target.position.set(cx,.6,cz)});
 hl.value.fill(0);for(const k in H)hl.value[cats.indexOf(k)]=H[k];R.render(S,cam);return R.domElement.toDataURL('image/png')};
-BN.forEach((b,i)=>bones[i].matrixWorld.identity());window.BN=BN;window.ready=1;
+BN.forEach((b,i)=>bones[i].matrixWorld.identity());window.BN=BN;/* geraeteZugang für cardio.js */Object.assign(window,{T,J,cyl,box,iron,chrome,pad,Pr,mt});window.ready=1;
 </script>
