@@ -301,22 +301,6 @@ function nudgeHTML(c){
   return `<div class="nudge ${c.cls||''}" data-nid="${esc(c.id)}"><div class="nh"><span class="ni">${ic(c.icon||'bell',18,2)}</span><b>${esc(c.title)}</b><button class="nx" data-nx="${esc(c.id)}" aria-label="Heute ausblenden">${ic('x',16,2)}</button></div>${c.text?`<p>${esc(c.text)}</p>`:''}<div class="na">${acts}<button class="nbtn" data-nlater="${esc(c.id)}" data-nms="${c.later||''}">Später</button></div></div>`;
 }
 function planWeekOff(){return dowIdx(today())>=settings.planDay?1:0}
-function foodStep(){
-  const t=today(),off=planWeekOff(),mon=monOf(off),end=addDays(mon,6);
-  const from=mon>t?mon:t,upcoming=meals.filter(m=>m.date>=from&&m.date<=end);
-  const open=shop.filter(x=>!x.done),must=open.filter(x=>x.p!==true),pan=open.filter(x=>x.p===true);
-  const pend=meals.filter(m=>m.date>=mon&&m.date<=end&&m.date>=t&&m.rid&&!m.listed&&recOf(m.rid));
-  const wk=off?'die nächste Woche':'diese Woche';
-  if(!upcoming.length)return{id:'step-plan',cls:'next',prio:100,icon:'plate',title:off?'Plane die nächste Woche':'Plane deine Woche',text:'Lege fest, was es zu essen gibt. Die Einkaufsliste entsteht daraus.',
-    acts:[{l:'Woche planen',run:()=>{mealStart=off?monOf(off):null;go('meals')}}].concat(recipes.length?[{l:'Vorschlag machen',run:()=>{mealStart=off?monOf(off):null;go('meals');openSuggest()}}]:[{l:'Rezepte wählen',run:()=>{recCol='own';go('rcol');openSheet('tpl')}}])};
-  if(pend.length)return{id:'step-tolist',cls:'next',prio:100,icon:'cart',title:pend.length+' '+(pend.length===1?'Gericht':'Gerichte')+' noch nicht auf der Einkaufsliste',text:'Übernimm die Zutaten für '+wk+'. Gleiche Zutaten werden zusammengerechnet.',
-    acts:[{l:'Zutaten übernehmen',run:()=>{mealStart=off?monOf(off):null;mealsToShop()}}]};
-  if(pan.length)return{id:'step-pantry',cls:'next',prio:100,icon:'home',title:'Vorrat prüfen',text:pan.length+' '+(pan.length===1?'Zutat hast':'Zutaten hast')+' du wahrscheinlich zu Hause. Schau kurz nach, bevor du einkaufst.',
-    acts:[{l:'Vorrat prüfen',run:()=>{panOpen=true;shopMode='plan';go('shop')}}]};
-  if(must.length)return{id:'step-shop',cls:'next',prio:100,icon:'cart',title:'Einkaufen: '+must.length+' '+(must.length===1?'Artikel':'Artikel'),text:dowIdx(t)===settings.shopDay?'Heute ist dein Einkaufstag.':'Alles ist geplant, die Liste ist fertig.',
-    acts:[{l:'Im Laden',run:()=>{shopMode='store';go('shop')}},{l:'Liste ansehen',run:()=>{shopMode='plan';go('shop')}}]};
-  return null;
-}
 /* ---------- Mehr: Wochenrhythmus, Sicherung ---------- */
 function setSetting(k,v){settings[k]=k==='persons'?persN(v):day(+v,settings[k]);saveC();render()}
 function renderMore(){
@@ -353,7 +337,7 @@ function renderMore(){
   if(backupText)h+=`<textarea id="btext" readonly aria-label="Sicherung als Text">${esc(backupText)}</textarea>`;
   h+=`</div>`;
   if(hasLegacy())h+=`<div class="sec"><h2>Ausgeblendet</h2></div><div class="card"><p class="hint" style="margin:0">Aufgaben, Gewohnheiten, Notizen, Projekte und Rückblicke sind ausgeblendet. Deine früheren Einträge bleiben erhalten und stecken in jeder Sicherung.</p></div>`;
-  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 67</p>`;
+  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 68</p>`;
   $('view').innerHTML=h;
 }
 
@@ -485,48 +469,73 @@ function renderCollection(){
   }
   $('view').innerHTML=h;
 }
-function dishTile(m){
-  const r=m.rid?recOf(m.rid):null,img=r&&r.img;
-  const sub=[r&&m.portions?m.portions+' '+(m.portions===1?'Person':'Personen'):'',r&&rateOk(r)?'★ '+rateTxt(r.rating):'',r&&srcLine(r)?srcLine(r):''].filter(Boolean).join(' · ');
-  return `<div class="dish ${img?'':'noimg'}">${img?`<img src="${r.img}" alt="">`:`<span class="dbg">${ic('plate',64,1.2)}</span>`}<button class="dmain" data-medit="${m.id}" aria-label="${esc(m.title)} ändern"></button><div class="dcap"><span class="dslot">${({F:'Frühstück',M:'Mittagessen',A:'Abendessen'})[m.slot]||''}</span><b>${esc(m.title)}</b>${sub?`<small>${sub}</small>`:''}</div>${m.listed?`<span class="dlist" title="Zutaten stehen auf der Einkaufsliste">${ic('cart',14,2.2)}</span>`:''}${r?`<button class="dnut" data-f="nut|${r.id}" aria-label="Nährwerte: ${esc(m.title)}">${Fit.kcalTxt(r)||'Nährwerte'}</button><button class="dcook" data-cook="${r.id}|${m.portions||r.portions}" aria-label="Kochen: ${esc(m.title)}">${ic('plate',18,2)}<span>Kochen</span></button>`:''}</div>`;
-}
+const SLOTN={F:'Frühstück',M:'Mittagessen',A:'Abendessen'},SLOTO='FMA';
+const mealRec=m=>m.rid?recOf(m.rid):null;
+const mealSub=m=>{const r=mealRec(m);return r?[Fit.kcalTxt(r)||'',m.portions?'für '+m.portions:'',rateOk(r)?'★ '+rateTxt(r.rating):''].filter(Boolean).join(' · '):'Eigenes Gericht'};
+const dayName=(d,f)=>d===today()?'Heute':d===addDays(today(),1)?'Morgen':new Date(d+'T00:00').toLocaleDateString('de-DE',{weekday:f||'long'});
+const dayDate=d=>new Date(d+'T00:00').toLocaleDateString('de-DE',{day:'numeric',month:'short'});
+const dishRow=m=>{const r=mealRec(m);return `<button class="mdish" data-mact="${m.id}">${recPic(r||{},'mth')}<span>${m.slot==='A'?'':`<small class="msl">${SLOTN[m.slot]||''}</small>`}<b>${esc(r?r.name:m.title)}</b><small>${mealSub(m)}</small></span>${ic('chevR',17,2)}</button>`};
 function renderMeals(){
-  const t=today(),mon=mealFrom(),days=[...Array(7)].map((_,i)=>addDays(mon,i));
-  const short=d=>new Date(d+'T00:00').toLocaleDateString('de-DE',{day:'numeric',month:'short'});
-  const wm=meals.filter(m=>m.date>=mon&&m.date<=days[6]);
-  const dd=Math.round((new Date(mon+'T00:00')-new Date(t+'T00:00'))/864e5);
-  setTop('Essensplan',dd===0?'Heute und die nächsten 6 Tage':dd<0?'Frühere Tage':'Spätere Tage');
-  nudgeActs={};
-  const step=foodStep(),cards=(step&&step.id!=='step-tolist'?[step]:[]).filter(c=>!nHidden(c.id));
-  const hasA=d=>wm.some(m=>m.date===d&&m.slot==='A');
-  const planned=days.filter(hasA).length,emptyA=days.filter(d=>d>=t&&!hasA(d));
-  const pend=pendingMeals(),openN=shop.filter(x=>!x.done).length;
-  let h=cards.map(nudgeHTML).join('');
-  // Übersicht
-  h+=`<div class="card wsum"><div class="wsh"><b>${planned} von 7 Abenden geplant</b><span class="dots">${days.map(d=>`<i class="${hasA(d)?'on':''} ${d===t?'now':''}"></i>`).join('')}</span></div>`;
-  h+=`<div class="wsb">`;
-  if(recipes.length&&emptyA.length)h+=`<button class="btn" data-msuggest="1">${ic('plate',18,2)} Vorschlagen</button>`;
-  h+=`<button class="btn" data-go="shop">${ic('cart',18,2)} Einkaufsliste${openN?' ('+openN+')':''}</button></div>`;
-  if(pend.length)h+=`<button class="btn main" data-mtoshop="1" style="margin-top:8px">${ic('cart',18,2)} ${pend.length} ${pend.length===1?'Gericht':'Gerichte'} auf die Einkaufsliste</button>`;
-  else if(wm.some(m=>m.rid&&recOf(m.rid)))h+=`<p class="hint" style="margin:8px 0 0;text-align:center">${ic('check',14,3)} Alle Zutaten stehen auf der Liste</p>`;
-  h+=`</div>`;
-  // Wochennavigation
-  h+=`<div class="wk-nav"><button data-mwk="-1" aria-label="7 Tage zurück">${ic('chevL',20,2)}</button><b>${short(days[0])} – ${short(days[6])}</b><button data-mwk="1" aria-label="7 Tage weiter">${ic('chevR',20,2)}</button></div>`;
-  if(dd!==0)h+=`<button class="wadd" data-mwk="reset" style="display:block;margin:6px auto 0">Zurück zu heute</button>`;
-  const prev=meals.filter(m=>m.date>=addDays(mon,-7)&&m.date<mon);
-  if(!wm.length&&prev.length)h+=`<button class="btn" data-mcopy="1" style="margin-top:12px">Die 7 Tage davor übernehmen (${prev.length} ${prev.length===1?'Gericht':'Gerichte'})</button>`;
-  // Tage
-  h+=days.map(d=>{
-    const dt=new Date(d+'T00:00'),wd=dt.toLocaleDateString('de-DE',{weekday:'long'}),isT=d===t,isTm=d===addDays(t,1);
-    const l=slot=>wm.filter(m=>m.date===d&&m.slot===slot).sort((a,b)=>a.id-b.id);
-    const A=l('A');
-    let b=l('F').concat(l('M'),A).map(dishTile).join('')+(A.length?'':`<button class="dempty" data-madd="${d}|A">${ic('plus',22,2)}<span>Abendessen planen</span></button>`);
-    b+=`<div class="dlinks">${A.length?`<button data-madd="${d}|A">+ weiteres Abendessen</button>`:''}<button data-madd="${d}|F">+ Frühstück</button><button data-madd="${d}|M">+ Mittag</button></div>`;
-    return `<section class="dcard ${isT?'today':''}"><div class="dhead"><b>${isT?'Heute':isTm?'Morgen':wd}</b><span>${isT||isTm?wd+', ':''}${dt.toLocaleDateString('de-DE',{day:'numeric',month:'short'})}</span></div>${b}</section>`;
+  const t=today(),from=mealFrom(),days=[...Array(7)].map((_,i)=>addDays(from,i)),cur=from===t;
+  const wm=meals.filter(m=>m.date>=from&&m.date<=days[6]),on=(d,s)=>wm.filter(m=>m.date===d&&(!s||m.slot===s)).sort((a,b)=>SLOTO.indexOf(a.slot)-SLOTO.indexOf(b.slot)||a.id-b.id);
+  const free=sugEmpty().length,pend=pendingMeals(),buy=mustCount(),dow=dowIdx(t);
+  setTop('Essensplan','');nudgeActs={};
+  let h='';
+  // Heute groß, der Rest als ruhige Liste
+  if(cur){
+    const m=on(t,'A')[0],r=m&&mealRec(m),more=on(t).filter(x=>x!==m);
+    if(m)h+=`<section class="rday"><button class="rdm" data-mact="${m.id}">${recPic(r||{},'rdi')}<span class="rdt"><small>Heute Abend</small><b>${esc(r?r.name:m.title)}</b><small>${mealSub(m)}</small></span></button><div class="rda">${r?`<button class="d0b" data-cook="${r.id}|${m.portions||r.portions}">${ic('plate',18,2)} Jetzt kochen</button>`:''}<button class="rdn" data-ma="swap|${m.id}">Etwas anderes</button></div></section>`;
+    else h+=`<section class="rday"><div class="rdt" style="padding-top:10px"><small>Heute Abend</small><b>Was gibt es heute?</b><small>Noch nichts geplant</small></div><div class="rda">${recipes.length?`<button class="d0b" data-ma="idea|${t}">Vorschlag</button>`:''}<button class="${recipes.length?'rdn':'d0b'}" data-madd="${t}|A">Selbst wählen</button></div></section>`;
+    if(more.length)h+=`<div class="card mday">${more.map(dishRow).join('')}</div>`;
+    if(m||more.length)h+=`<button class="link sord" data-madd="${t}|M">Weiteres Gericht für heute</button>`;
+  }
+  // Nächster Schritt: freie Abende füllen, dann einkaufen
+  const row=(attr,cls,icon,title,sub)=>`<button class="card spend ${cls}" ${attr}><span class="si">${ic(icon,20,2)}</span><span><b>${title}</b><small>${sub}</small></span>${ic('chevR',18,2)}</button>`;
+  if(!recipes.length)h+=row('data-mtpl="1"','','book','Rezepte aussuchen','Dann kann ich dir Gerichte vorschlagen');
+  else if(free)h+=row('data-msuggest="1"','','cal',`${free} ${free===1?'Abend ist':'Abende sind'} noch frei`,(dow===settings.planDay?'Heute ist dein Planungstag. ':'')+'Vorschläge machen lassen');
+  if(pend.length)h+=row('data-mtoshop="1"','blue','cart',`${pend.length} ${pend.length===1?'Gericht':'Gerichte'} einkaufen`,'Zutaten auf die Liste setzen');
+  else if(buy)h+=row('data-go="shop"','blue','cart',`${buy} Artikel auf der Einkaufsliste`,dow===settings.shopDay?'Heute ist dein Einkaufstag':'Liste ansehen');
+  h+=`<div class="wk-nav mnav"><button data-mwk="-1" aria-label="7 Tage zurück">${ic('chevL',20,2)}</button><b>${dayDate(days[0])} – ${dayDate(days[6])}</b><button data-mwk="1" aria-label="7 Tage weiter">${ic('chevR',20,2)}</button></div>`;
+  if(!cur)h+=`<button class="link sord" data-mwk="reset" style="margin-top:0">Zurück zu heute</button>`;
+  const prev=meals.filter(m=>m.date>=addDays(from,-7)&&m.date<from);
+  if(!wm.length&&prev.length)h+=`<button class="btn" data-mcopy="1" style="margin:0 0 10px">${prev.length} ${prev.length===1?'Gericht':'Gerichte'} der 7 Tage davor übernehmen</button>`;
+  h+=days.filter(d=>!cur||d!==t).map(d=>{
+    const l=on(d),A=l.some(m=>m.slot==='A');
+    return `<section class="card mday ${d===t?'now':''}"><div class="mdh"><b>${dayName(d)}</b><small>${dayDate(d)}</small>${l.length?`<button data-madd="${d}|${A?(l.some(m=>m.slot==='M')?'F':'M'):'A'}" aria-label="Weiteres Gericht für ${dayName(d)}">${ic('plus',18,2.2)}</button>`:`<button class="madd" data-madd="${d}|A" aria-label="Abendessen planen für ${dayName(d)}">${ic('plus',16,2.2)} Planen</button>`}</div>${l.map(dishRow).join('')}</section>`;
   }).join('');
   h+=syncCard().concat(backupCard()).filter(c=>!nHidden(c.id)).map(nudgeHTML).join('');
   $('view').innerHTML=h;
 }
+/* Gericht antippen: kochen, tauschen, verschieben, Personen */
+function renderMealAct(){
+  const m=meals.find(x=>x.id==sheet.id);if(!m)return;
+  const r=mealRec(m),f=mealFrom(),days=[...Array(7)].map((_,i)=>addDays(f,i)).filter(d=>d>=today()&&d!==m.date);
+  $('sh-title').textContent=dayName(m.date)+', '+(SLOTN[m.slot]||'');
+  $('it-body').innerHTML=`${r&&r.img?`<img class="rdi mai" src="${r.img}" alt="">`:''}<h3 class="mah">${esc(r?r.name:m.title)}</h3><p class="hint" style="margin:0">${mealSub(m)}${m.listed?' · Zutaten stehen auf der Liste':''}</p>${r?`<button type="button" class="link mnut" data-f="nut|${r.id}">Nährwerte ansehen</button>`:''}
+    ${r?`<button type="button" class="d0b" data-cook="${r.id}|${m.portions||r.portions}">${ic('plate',18,2)} Jetzt kochen</button>`:''}<div class="frow2">${r?`<button type="button" class="btn" data-ma="open|${m.id}">Rezept ansehen</button>`:''}<button type="button" class="btn" data-ma="swap|${m.id}">Etwas anderes</button></div>
+    ${r?`<div class="rport map"><span><b>Für ${m.portions||r.portions} ${(m.portions||r.portions)===1?'Person':'Personen'}</b></span><button type="button" data-ma="por|${m.id}|-1" aria-label="Weniger Personen">${ic('chevL',20,2)}</button><button type="button" data-ma="por|${m.id}|1" aria-label="Mehr Personen">${ic('chevR',20,2)}</button></div>`:''}
+    ${days.length?`<div class="lbl">Verschieben auf</div><div class="mpick">${days.map(d=>{const b=meals.some(x=>x.date===d&&x.slot===m.slot);return `<button type="button" class="chip" data-ma="mv|${m.id}|${d}">${dayName(d,'short')}${d>addDays(today(),1)?' '+new Date(d+'T00:00').getDate()+'.':''}${b?' ⇄':''}</button>`}).join('')}</div>${days.some(d=>meals.some(x=>x.date===d&&x.slot===m.slot))?`<p class="hint" style="margin:8px 0 0">⇄ tauscht mit dem Gericht an diesem Tag.</p>`:''}`:''}
+    <div class="acts"><button type="button" class="del" data-mdel="1">Löschen</button><button type="button" data-medit="${m.id}">Selbst ändern</button></div>`;
+}
+// Ein anderes Rezept vorschlagen, das in diesen 7 Tagen noch nicht vorkommt
+const sugSeen=new Set();
+function nextIdea(slot,not){
+  const f=mealFrom(),used=new Set(meals.filter(m=>m.date>=f&&m.date<=addDays(f,6)&&m.rid).map(m=>m.rid));used.add(not);
+  const all=recipes.filter(canSug),fit=slot==='F'?all.filter(r=>r.course==='Frühstück'):all.filter(r=>r.course==='Hauptspeise'),base=(fit.length?fit:slot==='F'?[]:all).filter(r=>!used.has(r.id));
+  let l=base.filter(r=>!sugSeen.has(r.id));if(!l.length){base.forEach(r=>sugSeen.delete(r.id));l=base}
+  const r=l[Math.floor(Math.random()*l.length)];if(r)sugSeen.add(r.id);return r||null;
+}
+const LISTED='Die alten Zutaten stehen noch auf der Einkaufsliste.';
+function mealAct(v){
+  const[a,i,w]=v.split('|'),m=meals.find(x=>x.id==i);
+  if(a==='idea'){const r=nextIdea('A');if(!r){toast('Dazu passt gerade kein Rezept.',true);return}destructive('Vorschlag übernommen',()=>{meals.push({id:uid(),date:i,slot:'A',rid:r.id,title:r.name,portions:persDef(),listed:false});saveM()});return}
+  if(!m){if(sheet.mode)closeSheet();render();return}
+  if(a==='open'){closeSheet();recId=m.rid;recPort=m.portions||0;recTab='ing';recBack='meals';recY=window.scrollY;go('recipe');return}
+  if(a==='por'){const r=mealRec(m),n=Math.max(1,Math.min(50,(m.portions||r.portions)+ +w));if(n!==m.portions){m.portions=n;if(m.listed){m.listed=false;toast('Setz die Zutaten neu auf die Liste. '+LISTED,true)}saveM();renderMealAct();render()}return}
+  if(a==='swap'){const r=nextIdea(m.slot,m.rid);if(!r){toast('Ich habe gerade keinen anderen Vorschlag. Wähle selbst ein Gericht aus.',true);return}const had=m.listed;if(sheet.mode)closeSheet();destructive('Neu: '+r.name+(had?'. '+LISTED:''),()=>{m.rid=r.id;m.title=r.name;m.portions=m.portions||persDef();m.listed=false;saveM()});return}
+  if(a==='mv'){closeSheet();const o=meals.filter(x=>x.date===w&&x.slot===m.slot),d=m.date;destructive(o.length?'Gerichte getauscht':'Verschoben auf '+dayName(w),()=>{o.forEach(x=>x.date=d);m.date=w;saveM()})}
+}
+let mealFilt=false;
 const mealF={bk:'',cu:'',co:'',rt:''};
 function renderMealPick(){
   const raw=$('m-q').value.trim(),q=raw.toLowerCase();
@@ -540,10 +549,13 @@ function renderMealPick(){
     const cos=COURSES.filter(c=>recipes.some(r=>r.course===c));if(mealF.co&&!cos.includes(mealF.co))mealF.co='';
     const anyRated=recipes.some(rateOk);if(!anyRated)mealF.rt='';
     const fc=(k,v,l)=>`<button type="button" class="chip ${mealF[k]===v?'on':''}" data-mf="${k}|${esc(v)}">${esc(l)}</button>`;
-    if(usedBooks.length)h+=`<div class="lbl">Kochbuch</div><div class="frow">${fc('bk','','Alle')}${hasOwn?fc('bk','own','Eigene'):''}${usedBooks.map(b=>fc('bk',String(b.id),b.name)).join('')}</div>`;
-    if(anyRated)h+=`<div class="lbl">Bewertung</div><div class="frow">${fc('rt','','Alle')}${[6,7,8,9].map(n=>fc('rt',String(n),'ab '+n)).join('')}</div>`;
-    if(cos.length)h+=`<div class="lbl">Gang</div><div class="frow">${fc('co','','Alle')}${cos.map(c=>fc('co',c,c)).join('')}</div>`;
-    if(cus.length)h+=`<div class="lbl">Küche</div><div class="frow">${fc('cu','','Alle')}${cus.map(c=>fc('cu',c,c)).join('')}</div>`;
+    let f='';
+    if(usedBooks.length)f+=`<div class="lbl">Kochbuch</div><div class="frow">${fc('bk','','Alle')}${hasOwn?fc('bk','own','Eigene'):''}${usedBooks.map(b=>fc('bk',String(b.id),b.name)).join('')}</div>`;
+    if(anyRated)f+=`<div class="lbl">Bewertung</div><div class="frow">${fc('rt','','Alle')}${[6,7,8,9].map(n=>fc('rt',String(n),'ab '+n)).join('')}</div>`;
+    if(cos.length)f+=`<div class="lbl">Gang</div><div class="frow">${fc('co','','Alle')}${cos.map(c=>fc('co',c,c)).join('')}</div>`;
+    if(cus.length)f+=`<div class="lbl">Küche</div><div class="frow">${fc('cu','','Alle')}${cus.map(c=>fc('cu',c,c)).join('')}</div>`;
+    const act=[mealF.bk&&(mealF.bk==='own'?'Eigene':(usedBooks.find(b=>String(b.id)===mealF.bk)||{}).name),mealF.rt&&'ab '+mealF.rt,mealF.co,mealF.cu].filter(Boolean);
+    if(f)h+=`<button type="button" class="chip filtbtn mfilt ${act.length?'on':''}" data-mfilt="1" aria-expanded="${mealFilt}">${ic('sliders',15,2)} ${act.length?esc(act.join(', ')):'Filter'}</button>${mealFilt?`<div class="card filtpanel">${f}</div>`:''}`;
     const l=recipes.filter(r=>(!q||(r.name+' '+((bookOf(r)||{}).name||'')+' '+(r.cuisine||'')+' '+courseTxt(r)).toLowerCase().includes(q))
       &&(!mealF.bk||(mealF.bk==='own'?!bookOf(r):String(r.bid)===mealF.bk))&&(!mealF.cu||r.cuisine===mealF.cu)&&(!mealF.co||r.course===mealF.co)&&(!mealF.rt||(rateOk(r)&&r.rating>=+mealF.rt)))
       .sort((a,b)=>a.name.localeCompare(b.name,'de'));
@@ -805,7 +817,7 @@ function renderOrd(){
 }
 $('itform').addEventListener('submit',e=>{
   e.preventDefault();
-  if(sheet.mode==='ord'){closeSheet();render();return}
+  if(sheet.mode==='ord'||sheet.mode==='mact'){closeSheet();render();return}
   const x=shop.find(t=>t.id==sheet.id),name=$('i-name').value.trim();if(!x){closeSheet();render();return}
   if(!name){toast('Gib dem Artikel einen Namen.',true);return}
   const t=$('i-q').value.trim(),v=parseFloat(t.replace(',','.'));if(t&&!(v>0)){toast('Die Menge muss eine Zahl sein.',true);return}
@@ -822,7 +834,7 @@ function renderRecipe(){
   if(!r){view='recipes';return renderRecipes()}
   if(!recPort)recPort=persDef();
   const f=recPort/(r.portions||1),bkr=bookOf(r),k=Fit.kcalTxt(r),must=r.ings.filter(i=>!i.p),pan=r.ings.filter(i=>i.p),P=n=>n+' '+(n===1?'Portion':'Portionen');
-  setTop(r.name,[r.course,r.cuisine].filter(Boolean).join(' · '),{back:recBack==='recipes'?'Rezepte':'Zurück'});
+  setTop(r.name,[r.course,r.cuisine].filter(Boolean).join(' · '),{back:{recipes:'Rezepte',meals:'Essensplan'}[recBack]||'Zurück'});
   const row=i=>`<div class="rrow"><span class="rn">${esc(i.name)}</span><span class="ra">${i.q!=null?esc(fmtAmt(Math.round(i.q*f*100)/100,i.u)):'nach Bedarf'}</span></div>`;
   let h=r.img?`<img class="rhero" src="${r.img}" alt="${esc(r.name)}">`:'';
   h+=`<div class="rfacts"><div><b>${k?k.replace(/ kcal$/,'').replace(/^(\S+\.) /,'<i>$1</i> '):'–'}</b><small>kcal pro Portion</small></div><div><b>${rateOk(r)?'★ '+rateTxt(r.rating):'–'}</b><small>Bewertung</small></div><div><b>${r.ings.length}</b><small>${r.ings.length===1?'Zutat':'Zutaten'}</small></div></div>`;
@@ -979,8 +991,9 @@ $('bform').addEventListener('submit',e=>{
 });
 function openSheet(mode,id,pre){
   sheet={mode,id:id||null};
-  $('tplform').hidden=mode!=='tpl';$('mform').hidden=mode!=='meal';$('rform').hidden=mode!=='recipe';$('bform').hidden=mode!=='book';$('sugform').hidden=mode!=='sug';$('fitform').hidden=mode!=='fit';$('itform').hidden=mode!=='item'&&mode!=='ord';
+  $('tplform').hidden=mode!=='tpl';$('mform').hidden=mode!=='meal';$('rform').hidden=mode!=='recipe';$('bform').hidden=mode!=='book';$('sugform').hidden=mode!=='sug';$('fitform').hidden=mode!=='fit';$('itform').hidden=!['item','ord','mact'].includes(mode);
   if(mode==='item'){$('sh-title').textContent='Artikel ändern';renderItem()}
+  else if(mode==='mact')renderMealAct();
   else if(mode==='ord'){$('sh-title').textContent='Reihenfolge im Laden';renderOrd()}
   else if(mode==='sug'){
     $('sh-title').textContent='Abendessen vorschlagen';renderSug();
@@ -1075,6 +1088,7 @@ document.addEventListener('click',e=>{
   if(D.rtclear){const r=recOf(+D.rtclear);if(r){delete r.rating;saveX();ratingTmp=null;render()}return}
   if(D.sugn){sugN+=+D.sugn;renderSug();return}
   if(D.sugcu){sugCu.has(D.sugcu)?sugCu.delete(D.sugcu):sugCu.add(D.sugcu);renderSug();return}
+  if(D.mfilt){mealFilt=!mealFilt;renderMealPick();return}
   if(D.mf){const[k,v]=D.mf.split('|');mealF[k]=v;renderMealPick();return}
   if(D.mrec){const r=recOf(+D.mrec);if(r){mealSel={rid:r.id,title:r.name,portions:persDef()};$('m-q').value=r.name;renderMealPick()}return}
   if(D.mfree){mealSel={rid:null,title:$('m-q').value.trim(),portions:null};renderMealPick();return}
@@ -1102,7 +1116,9 @@ document.addEventListener('click',e=>{
   if(D.rplan){openSheet('meal',null,{rid:+D.rplan});return}
   if(D.bnew){openSheet('book');return}
   if(D.bedit){openSheet('book',D.bedit);return}
-  if(D.cook){const[i,p]=D.cook.split('|');cookId=+i;cookPort=+p||2;cookFrom=view==='meals'||view==='recipes'?view:'recipe';cookDone=new Set();Koch.enter();go('cook');return}
+  if(D.ma){mealAct(D.ma);return}
+  if(D.mact){openSheet('mact',D.mact);return}
+  if(D.cook){if(sheet.mode)closeSheet();const[i,p]=D.cook.split('|');cookId=+i;cookPort=+p||2;cookFrom=view==='meals'||view==='recipes'?view:'recipe';cookDone=new Set();Koch.enter();go('cook');return}
   if(D.ko){Koch.click(D.ko);return}
   // Startseite
   if(D.nact){const i=D.nact.lastIndexOf('|'),id=D.nact.slice(0,i),a=(nudgeActs[id]||[])[+D.nact.slice(i+1)];if(a){if(a.done)nHide(id);a.run()}render();return}
@@ -1116,6 +1132,7 @@ document.addEventListener('click',e=>{
   else if(D.mcopy){const mon=mealFrom(),pv=meals.filter(m=>m.date>=addDays(mon,-7)&&m.date<mon);snap.last=snap();pv.forEach(m=>meals.push(Object.assign({},m,{id:uid(),date:addDays(m.date,7),listed:false})));saveM();render();toast('Vorwoche übernommen: '+pv.length+' '+(pv.length===1?'Gericht':'Gerichte'));return}
   else if(D.mgo){focusMeal(D.mgo);go('meals');return}
   else if(D.msuggest){openSuggest();return}
+  else if(D.mtpl){openSheet('tpl');return}
   else if(D.tplopen){openSheet('tpl');return}
   else if(D.ropen){recId=+D.ropen;{const rr=recOf(recId);recBack=view==='recipes'?'recipes':'rcol';recY=window.scrollY;if(rr&&view!=='rcol')recCol=rr.bid?String(rr.bid):'own'}recPort=0;recTab='ing';view='recipe';window.scrollTo(0,0)}
   else if(D.rport){recPort=Math.max(1,Math.min(50,recPort+(+D.rport)))}

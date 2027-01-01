@@ -64,7 +64,6 @@ h1{margin:0;font-family:var(--head);font-size:30px;font-weight:700;font-style:it
 .wday h3{margin:20px 0 2px;font-size:12px;letter-spacing:.07em;text-transform:uppercase;display:flex;justify-content:space-between;align-items:baseline;color:var(--muted);font-weight:600}
 .wday.today h3{color:var(--accent)}
 .wday .none{color:var(--muted);font-size:13px;padding:4px 2px}
-.wadd{border:0;background:none;color:var(--accent);font-size:14px;padding:6px 2px}
 /* Listen (Mehr, Einkauf, Notizen) */
 .rows{background:var(--card);border-radius:20px;box-shadow:var(--shadow);overflow:hidden}
 .row{display:flex;align-items:center;gap:14px;width:100%;border:0;background:none;text-align:left;padding:15px 16px;border-top:1px solid var(--line)}
@@ -267,7 +266,6 @@ details.tbl td{padding:7px 4px;border-bottom:1px solid var(--line);font-variant-
 .sthumb{width:36px;height:36px;border-radius:12px;object-fit:cover;flex:none}
 
 /* Essensplan: Tageskarten mit Abendessen im Mittelpunkt */
-.wsum{margin-top:12px}
 .wsh{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .dots{display:flex;gap:5px}
 .dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}
@@ -275,24 +273,6 @@ details.tbl td{padding:7px 4px;border-bottom:1px solid var(--line);font-variant-
 .dots i.now{outline:2px solid var(--soft);outline-offset:2px}
 .wsb{display:flex;gap:8px;margin-top:10px}
 .wsb .btn{flex:1;margin-top:0;padding-left:8px;padding-right:8px}
-.dcard{margin-top:18px}
-.dhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 2px 8px}
-.dhead b{font-family:var(--head);font-style:italic;font-size:19px}
-.dcard.today .dhead b{color:var(--accent)}
-.dhead span{color:var(--muted);font-size:13px}
-.dish{position:relative;border-radius:22px;overflow:hidden;min-height:128px;background:var(--blue);box-shadow:var(--shadow);display:flex;align-items:flex-end;margin-bottom:8px}
-.dish img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.dish .dbg{position:absolute;right:14px;top:10px;color:var(--accent);opacity:.18}
-.dish .dmain{position:absolute;inset:0;width:100%;height:100%;border:0;background:none}
-.dish .dcap{position:relative;pointer-events:none;padding:34px 14px 12px;width:100%;display:flex;flex-direction:column;gap:2px;padding-right:104px}
-.dish .dcap b{font-size:17px;line-height:1.25;word-break:break-word}
-.dish .dcap small{font-size:12.5px;opacity:.85}
-.dish:not(.noimg) .dcap{background:linear-gradient(transparent,rgba(35,38,57,.85));color:#FEF6E9}
-.dish.noimg .dcap{color:var(--text);padding-top:44px}
-.dish .dlist{position:absolute;left:12px;top:12px;width:26px;height:26px;border-radius:50%;background:var(--card);color:var(--accent);display:grid;place-items:center;box-shadow:var(--shadow)}
-.dish .dcook{position:absolute;right:10px;bottom:10px;border:0;border-radius:99px;background:var(--card);color:var(--text);display:inline-flex;align-items:center;gap:6px;padding:9px 14px;font-size:13px;font-weight:600;box-shadow:var(--shadow)}
-.dempty{width:100%;min-height:76px;border:2px dashed var(--line);border-radius:22px;background:none;color:var(--accent);display:flex;align-items:center;justify-content:center;gap:10px;font-size:15px;margin-bottom:8px}
-.dcard.today .dempty{border-color:var(--soft);background:rgba(195,207,233,.18)}
 .dextra{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
 .drow{display:flex;gap:10px;align-items:center}
 .drow .ml{width:62px;padding-top:0}
@@ -331,7 +311,6 @@ details.tbl td{padding:7px 4px;border-bottom:1px solid var(--line);font-variant-
 .nutc details td small{display:block;color:var(--muted);font-size:12px}
 .nutw{margin-top:12px;padding:12px;border-radius:14px;background:var(--bg);border:1px solid var(--line);font-size:14px}
 .nutw p{margin:2px 0 0;color:var(--muted)}
-.dish .dnut{position:absolute;right:10px;top:10px;border:0;border-radius:99px;background:var(--card);color:var(--text);padding:6px 12px;font-size:12.5px;font-weight:600;box-shadow:var(--shadow);font-variant-numeric:lining-nums}
 
 /* Fit */
 .fcard{margin-top:12px}
@@ -508,7 +487,6 @@ details.tbl td{padding:7px 4px;border-bottom:1px solid var(--line);font-variant-
 .intrain .rbig{position:sticky;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:6;box-shadow:0 0 0 6px var(--bg)}
 .holdb{position:sticky}
 .holdb .frow2{margin-top:8px}
-.dish .dslot{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;opacity:.85}
 .dlinks,.wsb,.wsh{flex-wrap:wrap}
 /* Schnell eintragen */
 .qgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
@@ -802,3 +780,8 @@ body[data-g=fit][data-s=train],body.intrain[data-g=fit]{--tint:#DCE4F6}body[data
 .sprog{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:5;background:var(--blue);border-radius:24px;padding:9px 14px 15px 18px;margin-top:12px;box-shadow:0 8px 22px rgba(35,38,57,.12)}.sprog>div:first-child{display:flex;align-items:center;gap:10px;margin-bottom:8px;min-height:44px}.sprog span{flex:1}.sprog button{border:0;border-radius:22px;min-height:44px;padding:0 15px;background:rgba(255,253,249,.75);color:var(--text);font-weight:600;font-size:14.5px}.sprog b{font-size:23px;font-weight:600;font-variant-numeric:lining-nums}.sprog span{font-size:14px;color:var(--msoft)}
 .sord{display:block;margin:10px auto 0;min-height:44px}.irow{display:flex;gap:10px}.irow>div{flex:1;min-width:0}.irow input,.irow select,#i-cat{width:100%}
 .oline{display:flex;align-items:center;gap:10px;min-height:50px;border-bottom:1px solid var(--line)}.oline span{flex:1;min-width:0}.oline button{width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--text);display:grid;place-items:center}.oline button svg{transform:rotate(90deg)}.oline button:disabled{opacity:.25}
+/* Essensplan: heute groß, die Woche als ruhige Liste */
+.spend.blue{background:var(--blue)}.spend+.spend{margin-top:10px}.mnav{margin:22px 0 4px}.mday{margin-top:10px;padding:10px 14px}.mdh{display:flex;align-items:center;gap:8px;min-height:36px}.mdh b{font-weight:600;font-size:16px}.mdh small{flex:1;font-size:13.5px;color:var(--muted)}.mdh button{width:44px;height:44px;margin:-4px -8px -4px 0;border:0;background:none;color:var(--muted);display:grid;place-items:center}
+.mdish{display:flex;align-items:center;gap:13px;width:100%;border:0;background:none;padding:7px 0;text-align:left;color:var(--text);min-height:60px}.mdish>span:not(.mth){flex:1;min-width:0}.mdish>svg{color:var(--muted);flex:none}.mth{width:64px;height:64px;border-radius:16px;object-fit:cover;flex:none}.mth.np{display:grid;place-items:center}.mdish b{display:block;font-weight:500;font-size:16.5px;line-height:1.3;overflow-wrap:anywhere;hyphens:auto}.mdish small{display:block;font-size:13px;color:var(--muted);font-variant-numeric:lining-nums}
+.mdh .madd{display:flex;align-items:center;gap:6px;width:auto;margin:-4px 0;color:var(--msoft);font-size:15px}.mai{margin-top:4px;aspect-ratio:16/7}.mfilt{margin-top:12px;min-height:44px;max-width:100%}.mnav button{height:44px}@media(max-width:350px){.rda .ic{display:none}}.mah{margin:14px 0 2px;font-size:22px;font-weight:600;letter-spacing:-.3px;line-height:1.25;overflow-wrap:anywhere}.map{margin-top:14px}#it-body .mpick .chip{min-height:44px}
+.mnut{min-height:44px;padding-left:2px}.mnut+.d0b{margin-top:4px}
