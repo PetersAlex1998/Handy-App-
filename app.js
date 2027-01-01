@@ -337,7 +337,7 @@ function renderMore(){
   if(backupText)h+=`<textarea id="btext" readonly aria-label="Sicherung als Text">${esc(backupText)}</textarea>`;
   h+=`</div>`;
   if(hasLegacy())h+=`<div class="sec"><h2>Ausgeblendet</h2></div><div class="card"><p class="hint" style="margin:0">Aufgaben, Gewohnheiten, Notizen, Projekte und Rückblicke sind ausgeblendet. Deine früheren Einträge bleiben erhalten und stecken in jeder Sicherung.</p></div>`;
-  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 68</p>`;
+  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 69</p>`;
   $('view').innerHTML=h;
 }
 
@@ -357,7 +357,7 @@ function mealsToShop(){
   const l=pendingMeals();
   if(!l.length){toast('Es gibt nichts Neues für die Einkaufsliste.',true);return}
   snap.last=snap();let n=0,mm=0;
-  l.forEach(m=>{const r=recOf(m.rid),res=addRecipeIngs(r,m.portions||r.portions);n+=res.n;mm+=res.m;m.listed=true});
+  l.forEach(m=>{const r=recOf(m.rid),res=addRecipeIngs(r,m.portions||r.portions,m.id);n+=res.n;mm+=res.m;m.listed=true});
   saveS();saveM();render();
   toast(`${l.length} ${l.length===1?'Gericht':'Gerichte'} auf der Liste: ${n} neue Zutaten, ${mm} zusammengefasst`);
 }
@@ -525,14 +525,13 @@ function nextIdea(slot,not){
   let l=base.filter(r=>!sugSeen.has(r.id));if(!l.length){base.forEach(r=>sugSeen.delete(r.id));l=base}
   const r=l[Math.floor(Math.random()*l.length)];if(r)sugSeen.add(r.id);return r||null;
 }
-const LISTED='Die alten Zutaten stehen noch auf der Einkaufsliste.';
 function mealAct(v){
   const[a,i,w]=v.split('|'),m=meals.find(x=>x.id==i);
   if(a==='idea'){const r=nextIdea('A');if(!r){toast('Dazu passt gerade kein Rezept.',true);return}destructive('Vorschlag übernommen',()=>{meals.push({id:uid(),date:i,slot:'A',rid:r.id,title:r.name,portions:persDef(),listed:false});saveM()});return}
   if(!m){if(sheet.mode)closeSheet();render();return}
   if(a==='open'){closeSheet();recId=m.rid;recPort=m.portions||0;recTab='ing';recBack='meals';recY=window.scrollY;go('recipe');return}
-  if(a==='por'){const r=mealRec(m),n=Math.max(1,Math.min(50,(m.portions||r.portions)+ +w));if(n!==m.portions){m.portions=n;if(m.listed){m.listed=false;toast('Setz die Zutaten neu auf die Liste. '+LISTED,true)}saveM();renderMealAct();render()}return}
-  if(a==='swap'){const r=nextIdea(m.slot,m.rid);if(!r){toast('Ich habe gerade keinen anderen Vorschlag. Wähle selbst ein Gericht aus.',true);return}const had=m.listed;if(sheet.mode)closeSheet();destructive('Neu: '+r.name+(had?'. '+LISTED:''),()=>{m.rid=r.id;m.title=r.name;m.portions=m.portions||persDef();m.listed=false;saveM()});return}
+  if(a==='por'){const r=mealRec(m),n=Math.max(1,Math.min(50,(m.portions||r.portions)+ +w));if(n!==m.portions){const was=Object.assign({},m);m.portions=n;const t=adjustList(was,m);saveM();renderMealAct();render();if(t)toast(t,true)}return}
+  if(a==='swap'){const r=nextIdea(m.slot,m.rid);if(!r){toast('Ich habe gerade keinen anderen Vorschlag. Wähle selbst ein Gericht aus.',true);return}if(sheet.mode)closeSheet();let t='';destructive('',()=>{const was=Object.assign({},m);m.rid=r.id;m.title=r.name;m.portions=m.portions||persDef();t=adjustList(was,m);saveM()});toast('Neu: '+r.name+(t?'. '+t:''));return}
   if(a==='mv'){closeSheet();const o=meals.filter(x=>x.date===w&&x.slot===m.slot),d=m.date;destructive(o.length?'Gerichte getauscht':'Verschoben auf '+dayName(w),()=>{o.forEach(x=>x.date=d);m.date=w;saveM()})}
 }
 let mealFilt=false;
@@ -658,21 +657,85 @@ function mkShop(name,q,u,p,rec){
   const e=ingFind(name),unit=u||(q!=null&&e?e.u:''),b=toBase(q==null?null:Math.round(q*100)/100,unit);
   return{id:uid(),name:e?e.n:cap(String(name).trim()),key:ingKey(name),q:b.q,u:b.u||'',p:!!p,cat:(settings.cats&&settings.cats[ingKey(name)])||(e?e.c:catGuess(name)),r:rec?[rec]:[],done:false};
 }
-function addToShop(name,q,u,p,rec){
+/* Jeder Artikel merkt sich, welches geplante Gericht wie viel davon braucht: f = {Gericht-ID: [Menge, Rezeptname, Einheit]}.
+   own = 1: auch von Hand oder direkt aus einem Rezept dazugeschrieben, bleibt also stehen, wenn ein Gericht wegfällt. */
+const r2=n=>Math.round(n*100)/100;
+const sameItem=(x,it)=>(x.key||ingKey(x.name))===it.key&&(x.q==null||it.q==null||(x.u||'')===(it.u||''));
+function addToShop(name,q,u,p,rec,mid){
   const it=mkShop(name,q,u,p,rec);
-  const ex=shop.find(x=>!x.done&&(x.key||ingKey(x.name))===it.key&&(x.q==null||it.q==null||(x.u||'')===(it.u||'')));
-  if(!ex){shop.push(it);return 'new'}
-  if(ex.q!=null&&it.q!=null)ex.q=Math.round((ex.q+it.q)*100)/100;
-  else if(it.q!=null){ex.q=it.q;ex.u=it.u}
-  ex.p=ex.p===true&&it.p===true;
-  ex.key=it.key;ex.r=ex.r||[];
-  (it.r||[]).forEach(n=>{if(!ex.r.includes(n))ex.r.push(n)});
-  return 'merged';
+  let ex=shop.find(x=>!x.done&&sameItem(x,it)),res='merged';
+  if(!ex){shop.push(it);ex=it;res='new'}
+  else{
+    if(mid&&!ex.f&&!(ex.r||[]).length)ex.own=1;
+    if(ex.q!=null&&it.q!=null)ex.q=r2(ex.q+it.q);
+    else if(it.q!=null){ex.q=it.q;ex.u=it.u}
+    ex.p=ex.p===true&&it.p===true;
+    ex.key=it.key;ex.r=ex.r||[];
+    (it.r||[]).forEach(n=>{if(!ex.r.includes(n))ex.r.push(n)});
+  }
+  if(!mid)ex.own=1;
+  else{const o=(ex.f||{})[mid];ex.f=Object.assign({},ex.f,{[mid]:[o&&o[0]!=null?r2(o[0]+(it.q||0)):it.q,rec||'',it.u]})}
+  return res;
 }
-function addRecipeIngs(r,portions){
+function addRecipeIngs(r,portions,mid){
   const f=portions/(r.portions||1);let n=0,m=0;
-  r.ings.forEach(i=>{const res=addToShop(i.name,i.q==null?null:i.q*f,i.u,i.p,r.name);if(res==='new')n++;else m++});
+  r.ings.forEach(i=>{const res=addToShop(i.name,i.q==null?null:i.q*f,i.u,i.p,r.name,mid);if(res==='new')n++;else m++});
   return{n,m};
+}
+// Was ein Gericht braucht, gleiche Zutaten zusammengezählt
+function mealNeeds(r,portions){
+  const l=[];r.ings.forEach(i=>{const it=mkShop(i.name,i.q==null?null:i.q*portions/(r.portions||1),i.u,i.p,r.name),e=l.find(x=>sameItem(x,it));if(!e)l.push(it);else if(it.q!=null){e.q=r2((e.q||0)+it.q);e.u=it.u}});return l;
+}
+// Listen aus früheren Versionen kennen nur den Rezeptnamen: Anteil einmalig aus dem Rezept ableiten
+function claimMeal(m,r,portions){
+  if(!r||shop.some(x=>x.f&&x.f[m.id]))return;
+  const o=meals.some(x=>x!==m&&x.listed&&x.rid===m.rid&&!shop.some(y=>y.f&&y.f[x.id]));
+  mealNeeds(r,portions).forEach(it=>{const x=shop.find(y=>!y.f&&(y.r||[]).includes(r.name)&&sameItem(y,it));if(!x)return;
+    if(x.q!=null&&it.q!=null&&x.r.length===1&&(o||x.q>it.q+.02))x.own=1;
+    x.f={[m.id]:[x.q==null?null:it.q==null?null:Math.min(it.q,x.q),r.name,it.u]}});
+}
+// Anteil eines Gerichts von der Liste nehmen. Was schon im Wagen liegt, bleibt.
+function dropMeal(m,r,portions){
+  claimMeal(m,r,portions);let n=0,cart=0;
+  shop=shop.filter(x=>{
+    const c=x.f&&x.f[m.id];if(!c)return true;
+    if(x.done){cart++;return true}
+    n++;const f=Object.assign({},x.f);delete f[m.id];const left=Object.values(f);
+    if(left.length)x.f=f;else delete x.f;
+    if(!x.own&&!left.some(v=>v[1]===c[1]))x.r=(x.r||[]).filter(y=>y!==c[1]);
+    if(!left.length&&!x.own&&!(x.r||[]).length)return false;
+    if(c[0]!=null&&x.q!=null&&c[2]===x.u){const min=left.reduce((s,v)=>s+(v[2]===x.u&&v[0]||0),0),v=r2(Math.max(min,x.q-c[0]));x.q=v>0?v:null;if(x.q==null)x.u=''}
+    return true;
+  });
+  return{n,cart};
+}
+// Personenzahl geändert: nur Mengen anpassen, die noch offen sind. Gelöschtes oder „Da“ kommt nicht zurück.
+function scaleMeal(m,r,was){
+  claimMeal(m,r,was);let n=0;
+  mealNeeds(r,m.portions).forEach(it=>{
+    if(it.q==null)return;
+    const l=shop.filter(x=>x.f&&x.f[m.id]&&x.f[m.id][2]===it.u&&(x.key||ingKey(x.name))===it.key);if(!l.length)return;
+    const inCart=l.filter(x=>x.done).reduce((s,x)=>s+(x.f[m.id][0]||0),0),x=l.find(y=>!y.done),want=r2(Math.max(0,it.q-inCart));
+    if(x){
+      const c=x.f[m.id],d=want-(c[0]||0);if(!d)return;n++;
+      if(x.u===it.u||x.q==null){x.q=r2(Math.max(0,(x.q||0)+d));x.u=it.u}
+      x.f=Object.assign({},x.f,{[m.id]:[want,c[1],c[2]]});
+      if(!(x.q>0))shop=shop.filter(y=>y!==x);
+    }else if(want>0){n++;addToShop(it.name,want,it.u,false,r.name,m.id)}
+  });
+  return n;
+}
+// Nach Tauschen, Löschen oder Ändern eines Gerichts aufrufen. was = Gericht vorher, now = nachher oder null
+function adjustList(was,now){
+  if(!was.listed)return'';
+  const ro=was.rid?recOf(was.rid):null,rn=now&&now.rid?recOf(now.rid):null,po=was.portions||(ro&&ro.portions)||1;let t='';
+  if(ro&&rn===ro){if((now.portions||rn.portions)===po)return'';t=scaleMeal(now,rn,po)?'Einkaufsliste angepasst.':'Die Zutaten stehen nicht mehr auf der Liste. Prüf selbst, ob die Menge reicht.'}
+  else{
+    const d=dropMeal(was,ro,po);let add=0;
+    if(now){now.listed=!!rn;if(rn){const a=addRecipeIngs(rn,now.portions||rn.portions,now.id);add=a.n+a.m}}
+    t=d.n||add?'Einkaufsliste angepasst.':'';if(d.cart)t+=(t?' ':'')+(d.cart===1?'Eine Zutat liegt':d.cart+' Zutaten liegen')+' schon im Wagen.';
+  }
+  saveS();return t;
 }
 function recipeToShop(r,portions){
   snap.last=snap();
@@ -1049,7 +1112,7 @@ $('mform').addEventListener('submit',e=>{
   let note='';
   if(sheet.id){
     const x=meals.find(q=>q.id==sheet.id);
-    if(x){const ch=x.rid!==f.rid||x.portions!==f.portions;Object.assign(x,f);if(x.listed&&ch){x.listed=false;note='Hinweis: Die Zutaten standen schon auf der Einkaufsliste. Pass sie dort bei Bedarf an.'}}
+    if(x){const was=Object.assign({},x);Object.assign(x,f);note=adjustList(was,x)}
   }else meals.push(Object.assign({id:uid(),listed:false},f));
   saveM();closeSheet();focusMeal(date);render();
   if(note)toast(note,true);
@@ -1093,7 +1156,7 @@ document.addEventListener('click',e=>{
   if(D.mrec){const r=recOf(+D.mrec);if(r){mealSel={rid:r.id,title:r.name,portions:persDef()};$('m-q').value=r.name;renderMealPick()}return}
   if(D.mfree){mealSel={rid:null,title:$('m-q').value.trim(),portions:null};renderMealPick();return}
   if(D.mport){mealSel.portions=Math.max(1,Math.min(50,mealSel.portions+(+D.mport)));renderMealPick();return}
-  if(D.mdel){const id=+sheet.id;closeSheet();destructive('Gericht gelöscht',()=>{meals=meals.filter(q=>q.id!==id);saveM()});return}
+  if(D.mdel){const id=+sheet.id;closeSheet();let t='';destructive('',()=>{const m=meals.find(q=>q.id===id);if(m)t=adjustList(m,null);meals=meals.filter(q=>q.id!==id);saveM()});toast('Gericht gelöscht'+(t?'. '+t:''));return}
   if(D.rpaste){const n=addIngLines($('r-paste').value);if(n){$('r-paste').value='';toast(n+' '+(n===1?'Zutat':'Zutaten')+' übernommen. Prüfe Menge und „Kaufen/Vorrat“ unten.',true)}else toast('Keine Zutaten erkannt. Eine Zutat pro Zeile, z. B. „200 g Reis“.',true);return}
   if(D.rpick){$('r-file').click();return}
   if(D.rrm){sheetImg='';renderRImg();return}
