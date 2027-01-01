@@ -259,6 +259,7 @@ function setTop(title,sub,o={}){
 const mustCount=()=>shop.filter(x=>!x.done&&x.p!==true).length;
 function renderBar(){
   const mc=mustCount();document.body.dataset.g=group(view);$('bar').style.setProperty('--i',TABS.findIndex(x=>x[0]===group(view)));
+  document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.body).getPropertyValue('--tint').trim()||'#F7DCD8';   // Statusleiste passend zur Seite
   $('bar').innerHTML=TABS.map(([k,n,i])=>`<button data-nav="${k}" class="${group(view)===k?'on':''}" ${group(view)===k?'aria-current="page"':''}>${ic(i,24,group(view)===k?2.1:1.8)}<span>${n}</span>${k==='more'&&backupDue()?'<i class="dot" title="Sicherung fällig"></i>':''}${k==='shop'&&mc?`<i class="cnt" aria-label="${mc} zu kaufen">${Math.min(99,mc)}</i>`:''}</button>`).join('');
 }
 function fabInfo(){
@@ -348,7 +349,7 @@ function renderMore(){
   if(backupText)h+=`<textarea id="btext" readonly aria-label="Sicherung als Text">${esc(backupText)}</textarea>`;
   h+=`</div>`;
   if(hasLegacy())h+=`<div class="sec"><h2>Ausgeblendet</h2></div><div class="card"><p class="hint" style="margin:0">Aufgaben, Gewohnheiten, Notizen, Projekte und Rückblicke sind ausgeblendet. Deine früheren Einträge bleiben erhalten und stecken in jeder Sicherung.</p></div>`;
-  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 61</p>`;
+  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 62</p>`;
   $('view').innerHTML=h;
 }
 
@@ -1020,9 +1021,9 @@ document.addEventListener('click',e=>{
   if(D.rdel){const id=+sheet.id;closeSheet();destructive('Rezept gelöscht',()=>{recipes=recipes.filter(q=>q.id!==id);saveX();if(view==='recipe')view='rcol'});return}
   if(D.close){closeSheet();return}
   // Navigation
-  if(D.nav){go(D.nav);return}
+  if(D.nav){if(D.nav==='fit'){if(view==='train')view='fit';Fit.home()}else go(D.nav);return}
   if(D.go){go(D.go);return}
-  if(D.back){if(view==='train')go('fit');else if(view==='games')go(Learn.from());else if(view==='cook')go(cookFrom==='recipe'?'recipe':'meals');else if(view==='recipe')go('rcol');else go('recipes');return}
+  if(D.back){if(view==='train'||view==='fit')Fit.home();else if(view==='games')go(Learn.from());else if(view==='cook')go(cookFrom==='recipe'?'recipe':'meals');else if(view==='recipe')go('rcol');else go('recipes');return}
   if(D.rcol){recCol=D.rcol;recGang='';filtOpen=false;sugEdit=false;go('rcol');return}
   if(D.sugb){const b=books.find(q=>String(q.id)===D.sugb);if(b){if(b.nosug)delete b.nosug;else b.nosug=true;saveB();render()}return}
   if(D.sugr){const r=recOf(+D.sugr);if(r){toggleSug(r);render()}return}
