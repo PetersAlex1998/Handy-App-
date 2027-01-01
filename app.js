@@ -250,7 +250,7 @@ const TABS=[['fit','Heute','flame'],['meals','Essen','plate'],['recipes','Rezept
 const GROUPS={meals:'meals',recipes:'recipes',rcol:'recipes',recipe:'recipes',shop:'shop',fit:'fit',train:'fit'};
 const group=v=>v==='cook'?(cookFrom==='meals'?'meals':'recipes'):(GROUPS[v]||'more');
 let wl=null;
-const needLock=()=>view==='cook'||view==='train'||(view==='shop'&&shopMode==='store');
+const needLock=()=>Koch.on()||view==='cook'||view==='train'||(view==='shop'&&shopMode==='store');
 async function wakeLock(on){try{if(on&&'wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}else if(!on&&wl){await wl.release();wl=null}}catch(e){wl=null}}
 function setTop(title,sub,o={}){
   $('crumb').innerHTML=o.back?`<button class="back" data-back="1">${ic('chevL',18,2)}${o.back}</button>`:'';
@@ -277,6 +277,7 @@ function render(){
   if(storeFail)top+=`<div class="card warnbox"><b>Speicher voll: Änderungen werden nicht gespeichert</b><p>Der Speicher dieses Handys für die App ist voll. Lade jetzt unter „Mehr“ eine Sicherung herunter und verkleinere die Fotos. Der Abgleich ist angehalten, damit nichts verloren geht.</p><button class="btn main" data-go="more">Zu „Mehr“</button></div>`;
   if(g&&g.type==='push')top+=`<div class="card warnbox"><b>Abgleich angehalten</b><p>Dieses Handy würde ${g.n} von ${g.total} Einträgen auf dem Server löschen. Das sieht nach einem Fehler aus. Hole die fehlenden Einträge zurück, wenn du sie nicht gelöscht hast.</p><button class="btn main" data-syrestore="1">Fehlende Einträge vom Server zurückholen</button><button class="btn danger" data-syconfirm="1">Ja, wirklich löschen</button></div>`;
   if(g&&g.type==='pull')top+=`<div class="card warnbox"><b>Abgleich angehalten</b><p>Ein anderes Handy hat ${g.n} Einträge gelöscht, die hier noch vorhanden sind. Das sieht nach einem Fehler aus.</p><button class="btn main" data-sykeep="1">Meine Einträge behalten</button><button class="btn danger" data-syconfirm="1">Löschungen übernehmen</button></div>`;
+  top+=Koch.banner();
   if(top)$('view').insertAdjacentHTML('afterbegin',top);
   renderBar();
 }
@@ -349,7 +350,7 @@ function renderMore(){
   if(backupText)h+=`<textarea id="btext" readonly aria-label="Sicherung als Text">${esc(backupText)}</textarea>`;
   h+=`</div>`;
   if(hasLegacy())h+=`<div class="sec"><h2>Ausgeblendet</h2></div><div class="card"><p class="hint" style="margin:0">Aufgaben, Gewohnheiten, Notizen, Projekte und Rückblicke sind ausgeblendet. Deine früheren Einträge bleiben erhalten und stecken in jeder Sicherung.</p></div>`;
-  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 65</p>`;
+  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 66</p>`;
   $('view').innerHTML=h;
 }
 
@@ -789,8 +790,9 @@ function renderRecipe(){
     if(pan.length)h+=`<h3 class="rsub">Wahrscheinlich vorrätig</h3>`+pan.map(row).join('');
     h+=(r.ings.length?'':`<p class="hint">Noch keine Zutaten eingetragen.</p>`)+`</div>`;
   }else if(recTab==='prep'){
-    const st=(r.note||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
-    h+=st.length?`<div class="card">${st.length>1?`<ol class="rsteps">${st.map((t,i)=>`<li><i>${i+1}</i><span>${esc(t.replace(/^\d+[.)]\s+/,''))}</span></li>`).join('')}</ol>`:`<p class="pnote" style="margin:0">${esc(st[0])}</p>`}</div>`:`<div class="card"><p class="hint" style="margin:0">${bkr?`Die Zubereitung steht im Kochbuch${r.page?' auf Seite '+esc(r.page):''}.`:'Noch keine Zubereitung eingetragen. Du kannst sie unter „Rezept bearbeiten“ ergänzen.'}</p></div>`;
+    const {st,hint}=Koch.lines(r.note);
+    h+=st.length?`<div class="card">${st.length>1?`<ol class="rsteps">${st.map((t,i)=>`<li><i>${i+1}</i><span>${esc(t)}</span></li>`).join('')}</ol>`:`<p class="pnote" style="margin:0">${esc(st[0])}</p>`}</div>`:`<div class="card"><p class="hint" style="margin:0">${bkr?`Die Zubereitung steht im Kochbuch${r.page?' auf Seite '+esc(r.page):''}.`:'Noch keine Zubereitung eingetragen. Du kannst sie unter „Rezept bearbeiten“ ergänzen.'}</p></div>`;
+    if(hint.length)h+=`<div class="card khint">${hint.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`;
   }else h+=Fit.nutCard(r);
   if(bkr)h+=`<button class="card rsrc" data-rcol="${bkr.id}">${bkr.cover?`<img src="${bkr.cover}" alt="">`:`<span class="si">${ic('book',20,1.8)}</span>`}<span><small>Aus dem Kochbuch</small><b>${esc(bkr.name)}</b><small>${r.page?'Seite '+esc(r.page):'Seite nicht angegeben'}</small></span>${ic('chevR',18,2)}</button>`;
   h+=`<details class="rrate"${ratingKey==='recipe:'+r.id&&ratingTmp!==null?' open':''}><summary class="card"><b>Deine Bewertung</b><span>${rateOk(r)?'★ '+rateTxt(r.rating):'Bewerten'}</span></summary>${ratingBox(r,'Wie hat es geschmeckt?')}</details>`;
@@ -808,12 +810,16 @@ function renderCook(){
   let h=r.img?`<img class="rhero small" src="${r.img}" alt="${esc(r.name)}">`:'';
   const bkr=bookOf(r);
   if(bkr)h+=`<div class="card srcbox">${ic('book',18,2)}<div><b>${esc(bkr.name)}</b><small>${r.page?'Seite '+esc(r.page):'Seite nicht angegeben'}${r.note?'':' · Zubereitung steht im Kochbuch'}</small></div></div>`;
+  const {st:steps,hint}=Koch.lines(r.note),run=Koch.mine(r);
+  h=(run?'':h)+Koch.html(r);
+  if(run)h+=`<details class="kdet" data-kd="full" ${Koch.op('full')}><summary class="card">Zutaten und Zubereitung</summary>`;
   h+=`<div class="sec"><h2>Zutaten</h2><span class="meta">${r.ings.filter(i=>ck('i'+i.id)).length}/${r.ings.length}</span></div>`;
   h+=r.ings.map(i=>`<button class="crow ${ck('i'+i.id)?'done':''}" data-cdone="i${i.id}"><span class="cb">${ck('i'+i.id)?ic('check',14,3):''}</span><span class="rn">${esc(i.name)}</span><span class="ra">${i.q!=null?esc(fmtAmt(Math.round(i.q*f*100)/100,i.u)):'nach Bedarf'}</span></button>`).join('');
-  const steps=(r.note||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
   if(steps.length){h+=`<div class="sec"><h2>Zubereitung</h2></div>`+steps.map((t,k)=>`<button class="crow step ${ck('s'+k)?'done':''}" data-cdone="s${k}"><span class="cb">${ck('s'+k)?ic('check',14,3):k+1}</span><span class="rn">${esc(t)}</span></button>`).join('')}
   else if(!bkr)h+=`<div class="empty" style="padding:12px">Noch keine Zubereitung hinterlegt. Du kannst sie beim Bearbeiten des Rezepts eintragen.</div>`;
+  if(hint.length)h+=`<div class="card khint">${hint.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`;
   h+=`<div class="sec"><h2>Nährwerte</h2></div>`+Fit.nutCard(r);
+  if(run)h+='</details>';
   h+=ratingBox(r,'Wie hat es geschmeckt?');
   h+=`<button class="btn" data-redit="${r.id}" style="margin-top:18px">Rezept bearbeiten</button>`;
   $('view').innerHTML=h;
@@ -1054,7 +1060,8 @@ document.addEventListener('click',e=>{
   if(D.rplan){openSheet('meal',null,{rid:+D.rplan});return}
   if(D.bnew){openSheet('book');return}
   if(D.bedit){openSheet('book',D.bedit);return}
-  if(D.cook){const[i,p]=D.cook.split('|');cookId=+i;cookPort=+p||2;cookFrom=view==='meals'||view==='recipes'?view:'recipe';cookDone=new Set();go('cook');return}
+  if(D.cook){const[i,p]=D.cook.split('|');cookId=+i;cookPort=+p||2;cookFrom=view==='meals'||view==='recipes'?view:'recipe';cookDone=new Set();Koch.enter();go('cook');return}
+  if(D.ko){Koch.click(D.ko);return}
   // Startseite
   if(D.nact){const i=D.nact.lastIndexOf('|'),id=D.nact.slice(0,i),a=(nudgeActs[id]||[])[+D.nact.slice(i+1)];if(a){if(a.done)nHide(id);a.run()}render();return}
   if(D.nx){nHide(D.nx)}
@@ -1114,6 +1121,7 @@ document.addEventListener('submit',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target;if(!t.dataset)return;
+  if(t.dataset&&t.dataset.kg){Koch.change(t);return}
   if(t.dataset&&t.dataset.sortsel){const k=t.dataset.sortsel;if(k==='sortB'||k==='sortR'){settings[k]=t.value;saveC();render()}return}
   if(t.dataset.iu!==undefined){const i=sheetIngs[+t.dataset.iu];if(i)i.u=t.value}
   else if(t.dataset.set)setSetting(t.dataset.set,t.value);
@@ -1123,6 +1131,7 @@ document.addEventListener('input',e=>{
   const t=e.target;
   if(t.closest&&t.closest('#fitform'))Fit.input(t);
   else if(t.dataset&&t.dataset.r!==undefined)Train.input(t);
+  else if(t.dataset&&t.dataset.kf)Koch.input(t);
   else if(t.id==='sname')updateShopSug();
   else if(t.id==='r-iname')updateIngSug();
   else if(t.id==='rt-range'){ratingTmp=Math.round(parseFloat(t.value)*10)/10;$('rt-val').innerHTML=rateTxt(ratingTmp)+' <small>von 10</small>';const sb=$('rt-save');if(sb)sb.disabled=false}
@@ -1132,7 +1141,7 @@ document.addEventListener('input',e=>{
 });
 
 /* ---------- Start ---------- */
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeLock(needLock());Guide.visible(document.hidden)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeLock(needLock());Koch.visible();Guide.visible(document.hidden)});
 render();
 async function hydrateImages(){
   idbAvail=await imgDB.open();
