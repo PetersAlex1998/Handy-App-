@@ -306,7 +306,7 @@ const Fit=(()=>{
     let h=isT?'':`<div class="wk-nav">${back}<b>${lbl}</b>${F('date|1',ic('chevR',20,2),'','aria-label="Tag vor"')}</div>`;
     h+=heroHTML(s,g,isT);
     if(isT){
-      h+=mealCard(o)+Coins.card()+weekCard(t)+tiles(t)+F('seg|streak',`<span>Gewohnheiten<small>${habitLine(o)}</small></span><i>${ic('chevR',18,2)}</i>`,'lqrow')+Learn.row();
+      h+=mealCard(o)+weekCard(t)+tiles(t)+Coins.card()+F('seg|streak',`<span>Gewohnheiten<small>${habitLine(o)}</small></span><i>${ic('chevR',18,2)}</i>`,'lqrow')+Learn.row();
       h+=F('date|-1',ic('chevL',16,2)+' Gestern nachtragen','link yback');
       return h;
     }
