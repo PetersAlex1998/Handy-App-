@@ -157,9 +157,16 @@ const Fit=(()=>{
     return{bmr:Math.round(bmr),act,useM,tdee:Math.round(tdee),def:Math.round(def),target:Math.round(tdee)-Math.round(def),floor,notes,plan,prot:Math.round(1.6*Math.min(w,25*m2)/5)*5};
   }
   const curW=()=>{const t=weights();return t.length?t[t.length-1].w:0};   // zuletzt gewogen
-  /* Trend = einfacher Schnitt aller Messungen der letzten 7 Tage. Kalorienbedarf und Plan rechnen damit, damit ein einzelner
+  /* Wochenschnitt = Schnitt aller Messungen der letzten 7 Tage. Kalorienbedarf und Plan rechnen damit, damit ein einzelner
      Tag mit viel Wasser oder Salz nichts verschiebt. nw = gerade eingetipptes, noch nicht gespeichertes Gewicht von heute. */
   const week7=l=>{const e=l[l.length-1];return e?l.filter(x=>x.d>addDays(e.d,-7)):[]};
+  // Runde Linie durch alle Punkte, ohne über Messwerte hinauszuschießen (monotone kubische Interpolation)
+  function path(p){
+    const n=p.length,m=[],d=[];if(n<3)return p.map((q,i)=>(i?'L':'M')+r1(q[0])+' '+r1(q[1])).join('');
+    for(let i=0;i<n-1;i++)d.push((p[i+1][1]-p[i][1])/((p[i+1][0]-p[i][0])||1e-6));
+    for(let i=0;i<n;i++)m.push(i===0?d[0]:i===n-1?d[n-2]:d[i-1]*d[i]<=0?0:2*d[i-1]*d[i]/(d[i-1]+d[i]));
+    return 'M'+r1(p[0][0])+' '+r1(p[0][1])+p.slice(1).map((q,i)=>{const h=(q[0]-p[i][0])/3;return`C${r1(p[i][0]+h)} ${r1(p[i][1]+m[i]*h)} ${r1(q[0]-h)} ${r1(q[1]-m[i+1]*h)} ${r1(q[0])} ${r1(q[1])}`}).join('');
+  }
   const mean=l=>l.length?r1(l.reduce((n,x)=>n+x.w,0)/l.length):0;
   function trendW(nw){if(nw===undefined||nw===curW())return mean(week7(weights()));return nw>0?mean(week7(weights().filter(x=>x.d<today()).concat({d:today(),w:nw}))):0}
   /* Echter Verbrauch der letzten 28 Tage: gegessen minus das, was laut Waage dazukam oder abgebaut wurde.
@@ -260,7 +267,7 @@ const Fit=(()=>{
     }
     const al=weights(),tr=al.filter(z=>z.d>=addDays(t,-90)),l=al[al.length-1],dw=week(t).dw;let sp='';
     if(tr.length>1){const a=Math.min(...tr.map(z=>z.w)),z1=Math.max(...tr.map(z=>z.w)),d0=+new Date(tr[0].d),d1=+new Date(tr[tr.length-1].d);
-      sp=`<svg viewBox="0 0 140 36" fill="none" aria-hidden="true"><polyline points="${tr.map(z=>r1(4+(+new Date(z.d)-d0)/(d1-d0)*132)+','+r1(z1-a<.05?18:5+(z1-z.w)/(z1-a)*26)).join(' ')}"/></svg>`}
+      sp=`<svg viewBox="0 0 140 36" fill="none" aria-hidden="true"><path d="${path(tr.map(z=>[4+(+new Date(z.d)-d0)/(d1-d0)*132,z1-a<.05?18:5+(z1-z.w)/(z1-a)*26]))}"/></svg>`}
     return `<div class="tl2">${F('seg|train',`<b>Training</b><strong>${v}</strong><small>${esc(x)}</small><span class="wk7">${w.days.map(q=>`<i class="${q.done.length?'g':q.plan.length?'p':''}"></i>`).join('')}</span>`,'tt blue','aria-label="Training öffnen"')}${F('seg|weight',`<b>Gewicht</b><strong>${l?de(l.w,1)+' kg':'–'}</strong><small>${!l?'Noch kein Eintrag':dw?sgn(dw.n)+' seit '+kurz(dw.d):'gewogen am '+kurz(l.d)}</small>${sp}`,'tt green','aria-label="Gewicht öffnen"')}</div>`;
   }
   function eatCard(isT){
@@ -336,7 +343,7 @@ const Fit=(()=>{
     return `<div class="fchart" data-chart="${esc(JSON.stringify(l.map(x=>[r1(X(x.d)),r1(Y(x.w)),`${sd(x.d)}: ${de(x.w,1)} kg`])))}"><p class="fcap" aria-live="polite">Deine Messungen auf der Waage.</p><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gewicht von ${de(l[0].w,1)} auf ${de(e.w,1)} Kilogramm">
       ${[lo,(lo+hi)/2,hi].map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${de(v,1)}</text>`).join('')}
       <text x="${L}" y="${H-4}">${sd(l[0].d)}</text><text x="${W-R}" y="${H-4}" text-anchor="end">${sd(e.d)}</text>
-      <polyline points="${l.map(x=>r1(X(x.d))+','+r1(Y(x.w))).join(' ')}" class="tl"/>
+      <path d="${path(l.map(x=>[X(x.d),Y(x.w)]))}" class="tl"/>
       ${l.length<25?l.slice(0,-1).map(x=>`<circle cx="${r1(X(x.d))}" cy="${r1(Y(x.w))}" r="3.2" class="end"/>`).join(''):''}
       <circle cx="${r1(X(e.d))}" cy="${r1(Y(e.w))}" r="4.5" class="end"/><text x="${W-R+8}" y="${Y(e.w)+4}" class="lab">${de(e.w,1)}</text>
       <line class="xh" y1="${T}" y2="${H-B}" x1="0" x2="0" visibility="hidden"/></svg></div>
@@ -355,7 +362,6 @@ const Fit=(()=>{
       <details class="tbl"><summary>Als Tabelle</summary><table><thead><tr>${head.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.slice().reverse().map(x=>`<tr>${x[4].map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`;
   }
   const big=(v,l,sub)=>`<div class="hbig"><b>${v}</b><span>${l}</span></div>${sub?`<p class="hsub">${sub}</p>`:''}`;
-  const planDiff=(g,tr)=>{const l=tr[tr.length-1];return g.c&&g.c.plan&&l?r1(trendW()-planW(g.c.plan,l.d)):null};
   // Überschrift: Veränderung des Gewichts in den letzten vier Wochen
   function histTop(){
     const tr=weights(),l=tr[tr.length-1],g=goal(),p=prof(),set=(a,b)=>{$('h1').textContent=a;$('sub').textContent=b;$('sub').hidden=!b};
@@ -363,8 +369,8 @@ const Fit=(()=>{
     const ago=dist(l.d,today());if(ago>14){set('Zeit für die Waage.',`Zuletzt gewogen hast du dich vor ${ago} Tagen.`);return}
     const o=tr.filter(x=>x.d<=addDays(l.d,-28)).pop()||tr[0],span=dist(o.d,l.d),d=r1(l.w-o.w),w=Math.round(span/7);
     const time=span<12?span===1?'einem Tag':span+' Tagen':w<=12?['zwei','drei','vier','fünf','sechs','sieben','acht','neun','zehn','elf','zwölf'][w-2]+' Wochen':w+' Wochen';
-    const di=planDiff(g,tr),left=r1(l.w-num(p.gw)),lose=p.goal!=='halten';
-    const sub=!lose?'Dein Ziel ist, das Gewicht zu halten.':num(p.gw)>0&&left<=0?'Dein Zielgewicht ist erreicht.':di!==null&&di<=.5?'Du bist auf Kurs für dein Ziel.':di!==null?`Dein Plan ist dir gerade ${de(di,1)} kg voraus.`:num(p.gw)>0?`Noch ${de(left,1)} kg bis zum Ziel.`:'Einzelne Tage schwanken. Was zählt, ist die Richtung.';
+    const left=r1(l.w-num(p.gw)),lose=p.goal!=='halten';
+    const sub=!lose?'Dein Ziel ist, das Gewicht zu halten.':num(p.gw)>0&&left<=0?'Dein Zielgewicht ist erreicht.':num(p.gw)>0?Forecast.status(left):'Einzelne Tage schwanken. Was zählt, ist die Richtung.';
     set(Math.abs(d)<.2?`Stabil seit ${time}.`:`${de(Math.abs(d),1)} kg ${d<0?'weniger':'mehr'}\nin ${time}.`,sub);
   }
   function foodChart(g){
@@ -375,10 +381,8 @@ const Fit=(()=>{
       +bars(ds.map(d=>{const f=!!day(d).full,z=!has(d)?'nichts eingetragen':de(k(d))+' kcal'+(f?'':', noch offen');return[wd(d),has(d)?k(d):0,!f,`${sd(d)}: ${z}`,[sd(d),has(d)?de(k(d))+' kcal':'–',!has(d)?'':f?'ja':'nein']]}),g.kcal,(g.kcal?'Gestrichelt: dein Ziel. ':'')+'Hell: Tag noch nicht abgeschlossen.','Kalorien pro Tag in den letzten zwei Wochen',['Tag','Gegessen','Vollständig']);
   }
   function weightChart(p,g,tr){
-    const t7=week7(tr);let h=(tr.length?big(de(tr[tr.length-1].w,1),'kg '+(tr[tr.length-1].d===today()?'heute':'am '+kurz(tr[tr.length-1].d)),t7.length>1?`Trend ${de(mean(t7),1)} kg, der Schnitt aus ${t7.length} Messungen in 7 Tagen. Damit rechnen Plan und Kalorienbedarf.`:''):'')+chart();
+    const t7=week7(tr);let h=(tr.length?big(de(tr[tr.length-1].w,1),'kg '+(tr[tr.length-1].d===today()?'heute':'am '+kurz(tr[tr.length-1].d)),Forecast.line()+(t7.length>1?`<br>Wochenschnitt: ${de(mean(t7),1)} kg`:'')):'')+chart();
     if(tr.length>1){const d=r1(tr[tr.length-1].w-tr[0].w),gw=num(p.gw),left=r1(tr[tr.length-1].w-gw);h+=`<p class="fnote">Seit dem Start: <b>${sgn(d)}</b>${gw>0&&p.goal!=='halten'?left>0?`, noch ${de(left,1)} kg bis zum Ziel`:', Ziel erreicht':''}.</p>`}
-    const di=planDiff(g,tr);
-    if(di!==null){const pl=g.c.plan;h+=`<p class="fnote"><b>Dein Plan:</b> ${de(pl.gw,1)} kg bis ${lang(pl.by)}. ${Math.abs(di)<=.5?'Du liegst im Plan.':di<0?`Du bist dem Plan ${de(-di,1)} kg voraus.`:`Der Plan ist dir gerade ${de(di,1)} kg voraus. ${di>1?'Das ist kein Rückschritt: Rechne ihn einfach neu und mach in deinem Tempo weiter.':'So viel schwankt das Gewicht oft schon von Tag zu Tag.'}`}</p>${di>1?F('replan','Plan ab heute neu berechnen','btn'):''}`}
     return h;
   }
   // Ein einziger Rat, der wichtigste zuerst
@@ -401,7 +405,7 @@ const Fit=(()=>{
   const weighCard=(o,l)=>`<div class="card fcard"><div class="fh"><b>Gewicht eintragen</b><span>${num(o.w)?'heute schon gewogen':l?'zuletzt '+de(l.w,1)+' kg':''}</span></div><div class="fw"><input id="fit-w" type="text" inputmode="decimal" placeholder="${l?de(l.w,1):'z. B. 82,4'}" value="${num(o.w)?de(o.w,1):''}" aria-label="Gewicht in Kilogramm"><span>kg</span>${F('weight','Speichern','btn main')}</div></div>`;
   function weightHTML(){
     const p=prof(),g=goal(),tr=weights(),l=tr[tr.length-1],a=week(today()),gw=num(p.gw),left=l?r1(l.w-gw):0;
-    return weighCard(day(date),l)+`<div class="card fcard">${weightChart(p,g,tr)}</div><div class="tl2"><div class="tt green"><b>Zur Vorwoche</b><strong>${a.dw?sgn(a.dw.n):'–'}</strong><small>${a.dw?'seit '+kurz(a.dw.d):'noch kein Vergleich'}</small></div>${F('open|profile',`<b>Zielgewicht</b><strong>${gw?de(gw,1)+' kg':'Festlegen'}</strong><small>${gw&&l&&p.goal!=='halten'?left>0?`noch ${de(left,1)} kg`:'erreicht':'antippen zum Ändern'}</small>`,'tt blue')}</div>`+Shots.html();
+    return weighCard(day(date),l)+`<div class="card fcard">${weightChart(p,g,tr)}</div>${Forecast.card()}<div class="tl2"><div class="tt green"><b>Zur Vorwoche</b><strong>${a.dw?sgn(a.dw.n):'–'}</strong><small>${a.dw?'seit '+kurz(a.dw.d):'noch kein Vergleich'}</small></div>${F('open|profile',`<b>Zielgewicht</b><strong>${gw?de(gw,1)+' kg':'Festlegen'}</strong><small>${gw&&l&&p.goal!=='halten'?left>0?`noch ${de(left,1)} kg`:'erreicht':'antippen zum Ändern'}</small>`,'tt blue')}</div>`+Shots.html();
   }
   function habitHTML(){
     const p=prof(),a=week(today());
@@ -422,7 +426,7 @@ const Fit=(()=>{
   /* ---------- Fenster ---------- */
   let sh={},q='';
   const TITLE={mix:'Mahlzeit',food:'Essen eintragen',amount:'Wie viel?',free:'Kalorien eintragen',entry:'Eintrag ändern',move:'Aktivität eintragen',profile:'Mein Kalorienbedarf',nut:'Nährwerte',own:'Nährwert ergänzen',learn:'Wissensrunde'};
-  function open(k,x){sh=Object.assign({k},x);if(k==='food')q='';openSheet('fit');$('sh-title').textContent=TITLE[k]||Coins.TITLE[k]||Shots.TITLE[k]||Games.TITLE[k]||Train.TITLE[k];body();const p=document.querySelector('#sheet .panel');if(p)p.scrollTop=0}
+  function open(k,x){sh=Object.assign({k},x);if(k==='food')q='';openSheet('fit');$('sh-title').textContent=TITLE[k]||Coins.TITLE[k]||Shots.TITLE[k]||Forecast.TITLE[k]||Games.TITLE[k]||Train.TITLE[k];body();const p=document.querySelector('#sheet .panel');if(p)p.scrollTop=0}
   const inp=(id,l,v,ph='',x='')=>`<div class="lbl">${l}</div><input id="${id}" type="text" inputmode="decimal" autocomplete="off" value="${v===undefined||v===null||v===0?'':esc(typeof v==='number'?String(v).replace('.',','):v)}" placeholder="${ph}" aria-label="${l}" ${x}>`;
   const opts=(l,v)=>l.map(([k,n])=>`<option value="${k}" ${String(k)===String(v)?'selected':''}>${n}</option>`).join('');
   const favs=()=>rec('favs').items||[];
@@ -498,7 +502,7 @@ const Fit=(()=>{
       <div class="lbl">Wasser pro Tipp</div><select id="fp-glass" aria-label="Wasser pro Tipp">${opts([[250,'Glas, 250 ml'],[330,'Flasche, 330 ml'],[500,'Flasche, 500 ml'],[750,'Flasche, 750 ml'],[1000,'Flasche, 1 Liter']],num(p.glass)||250)}</select>
       <div class="two"><div>${inp('fp-cola','Cola früher, ml/Tag',num(p.colaMl)||'','z. B. 1000')}</div><div><div class="lbl">Sorte</div><select id="fp-zero" aria-label="Cola-Sorte">${opts([['0','Mit Zucker'],['1','Zero oder Light']],p.colaZero===true?'1':'0')}</select></div></div>`+okBtn('Speichern');
     }
-    else h=Coins.body(k)||Shots.body(k)||Learn.body(k)||Games.body(k)||Mix.body(k)||Train.body(k);
+    else h=Coins.body(k)||Shots.body(k)||Forecast.body(k)||Learn.body(k)||Games.body(k)||Mix.body(k)||Train.body(k);
     B.innerHTML=h;if(k==='profile')calcView();
   }
   function baseHTML(p){
@@ -539,7 +543,7 @@ const Fit=(()=>{
     else if(a==='date'){date=addDays(date,+v);if(date>today())date=today();render()}
     else if(a==='day'){if(v<=today()){date=v;window.scrollTo(0,0);render()}}
     else if(a==='by'){$('fp-by').value=+v?addDays(today(),+v*7):'';calcView()}
-    else if(a==='replan'){const w=trendW();if(w)edit('profile',o=>{o.from=today();o.w0=w});render();toast('Plan ab heute neu berechnet',true)}
+    else if(a==='replan'){const w=trendW();if(w)edit('profile',o=>{o.from=today();o.w0=w});if(sh.k==='prog')body();render();toast('Plan ab heute neu berechnet',true)}
     else if(a==='open')open(v,v==='move'?{t:'Krafttraining'}:{});
     else if(a==='movequick'){const[t,m]=v.split('|');addMove(t,+m)}
     else if(a==='movedel'){const d=date,old=(day(d).move||[]).find(x=>String(x.id)===v);if(!old)return;editDay(d,o=>{o.move=o.move.filter(x=>String(x.id)!==v)});render();toastUndo('Entfernt',()=>editDay(d,o=>{o.move=(o.move||[]).concat(old)}))}
@@ -570,7 +574,7 @@ const Fit=(()=>{
     else if(a==='noadopt'){st().noAdopt=true;persist();render()}
   }
   function submit(){
-    const k=sh.k;if(k==='learn'||Coins.submit(k)||Shots.submit(k)||Train.submit(k))return;
+    const k=sh.k;if(k==='learn'||k==='prog'||Coins.submit(k)||Shots.submit(k)||Train.submit(k))return;
     if(Mix.submit(k))return;
     if(k==='food'){if(Mix.preview(q)){Mix.click('mix','q');return}const a=document.activeElement;if(a&&a.blur)a.blur();return}
     if(k==='amount'){const a=amount();if(!(a.k*a.q>=0)||(sh.t==='f'&&!(num(sh.a)>0))){toast('Bitte eine Menge eintragen.',true);return}addEat(a);return}
@@ -601,7 +605,7 @@ const Fit=(()=>{
     h.setAttribute('x1',p[0]);h.setAttribute('x2',p[0]);h.setAttribute('visibility','visible');
     c.querySelector('.fcap').textContent=p[2];
   }
-  const core={curW,bars,big,moveGoal,query:()=>q,goal,sum,addEat,snz:(k,v)=>{const s=st();if(v){s.snz=Object.assign({},s.snz,{[k]:v});persist()}return(s.snz||{})[k]},prof,num,r1,de,clamp,who,rec,day,edit,editDay,list,dates,F,bar,opts,inp,val,nv,okBtn,waterGoal,open,body,render:()=>render(),sheet:()=>sh,date:()=>date||today(),
+  const core={curW,trendW,weights,planW,dist,lang,kurz,sgn,path,KG,bars,big,moveGoal,query:()=>q,goal,sum,addEat,snz:(k,v)=>{const s=st();if(v){s.snz=Object.assign({},s.snz,{[k]:v});persist()}return(s.snz||{})[k]},prof,num,r1,de,clamp,who,rec,day,edit,editDay,list,dates,F,bar,opts,inp,val,nv,okBtn,waterGoal,open,body,render:()=>render(),sheet:()=>sh,date:()=>date||today(),
     title:k=>{$('sh-title').textContent=TITLE[k]||Train.TITLE[k]},show:(s,d)=>{seg=s;if(d)date=d;go('fit')}};
   return{core,home:()=>{if(view==='train')seg='train';else{seg='today';date=today()}go('fit')},images,closed:()=>{const s=sh;sh={};Train.closed(s);if(s.k==='learn')Learn.closed();else Games.closed(s.k)},render:renderFit,click,submit,input,hover,sync,moreHTML,nutCard,kcalTxt,exportData,importData,calc};
 })();

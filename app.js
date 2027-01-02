@@ -1040,7 +1040,7 @@ $('b-file').addEventListener('change',async e=>{
 });
 $('fitform').addEventListener('change',e=>Train.change(e.target));
 $('fitform').addEventListener('submit',e=>{e.preventDefault();Fit.submit()});
-$('view').addEventListener('pointermove',Fit.hover);$('view').addEventListener('pointerdown',Fit.hover);
+$('view').addEventListener('pointermove',Fit.hover);$('view').addEventListener('pointerdown',Fit.hover);$('fitform').addEventListener('pointermove',Fit.hover);$('fitform').addEventListener('pointerdown',Fit.hover);
 $('sugform').addEventListener('submit',e=>{e.preventDefault();const n=sugN,c=new Set(sugCu),mr=sugMin,mn=sugMain;closeSheet();suggestWeek(n,c,mr,mn)});
 document.addEventListener('submit',async e=>{
   if(e.target.id!=='syform')return;
