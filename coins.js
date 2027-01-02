@@ -1,6 +1,6 @@
 'use strict';
 /* Coins, Prämien, Streak und Auszeiten. Alles persönlich, im Speicher von Fit.core:
-   act:<Tag> = Erledigtes aus den gemeinsamen Bereichen {plan,shop,rec,game}, prize:<id> = Prämie {n,c,img,multi},
+   act:<Tag> = Erledigtes aus den gemeinsamen Bereichen {plan,shop,rec,game}, prize:<id> = Prämie {n,eur,c,img,multi}; c = Kosten in Coins aus dem Preis, ältere Prämien haben noch kein eur,
    buy:<id> = eingelöst {n,c,d,p}, pause:<id> = Auszeit {n,f,t,tr,me}.
    Der Kontostand wird immer aus den Einträgen gerechnet, nie gespeichert. So zählt nichts doppelt, auch nicht auf zwei Geräten,
    und gelöschte Einträge nehmen ihre Coins wieder mit. Wer Werte in RULES ändert, ändert damit auch frühere Tage. */
@@ -80,6 +80,13 @@ const Coins=(()=>{
   }
 
   /* ---------- Prämien ---------- */
+  const FACTOR=1.5;                                           // Coins je Euro, immer aufgerundet
+  const coinsFor=e=>Math.ceil(Math.round(e*100)*FACTOR/100-1e-9);
+  const euro=e=>e.toLocaleString('de-DE',{minimumFractionDigits:e%1?2:0,maximumFractionDigits:2})+' €';
+  function readEur(v){                                        // „1.299,90 €“, „1299.9“ und „1.299“ richtig lesen, sonst 0
+    let t=String(v||'').replace(/[\s€]/g,'');if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');
+    return/^\d+(\.\d*)?$/.test(t)?Math.round(+t*100)/100:0;
+  }
   const okImg=s=>/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s||'');
   const buys=()=>list('buy:').map(([id,b])=>Object.assign({},b,{id})).sort((a,b)=>num(b.id)-num(a.id));
   const prizes=all=>{const b=new Set(buys().map(x=>String(x.p)));return list('prize:').map(([id,p])=>Object.assign({},p,{id})).filter(p=>all||p.multi||!b.has(p.id)).sort((a,b)=>num(a.c)-num(b.c)||num(a.id)-num(b.id))};
@@ -97,7 +104,7 @@ const Coins=(()=>{
   function page(){
     const b=balance(),l=prizes(),t=today(),now=onDay(t),hit=new Set(now.map(x=>x[0])),bs=buys();
     let h=l.length?`<div class="pzg">${l.map(p=>{const ok=num(p.c)<=b;return F('open|pz:'+p.id,`${pic(p)}<span><b>${esc(p.n)}</b><small>${cs(num(p.c))}</small>${ok?'<em>Einlösen</em>':bar(b,p.c,'Coins für '+esc(p.n))+`<small>noch ${de(p.c-b)}</small>`}</span>`,'pzk'+(ok?' ok':''),`aria-label="${esc(p.n)}, ${cs(num(p.c))}"`)}).join('')}</div>${F('open|pzlist','Prämien verwalten','btn')}`
-      :`<section class="day0 pz0">${pic({})}<h2>Belohne dich selbst</h2><p>Leg fest, was du dir gönnen willst und wie viele Coins es kosten soll, zum Beispiel neue Laufschuhe für 135 Coins.</p>${F('open|pzedit:',ic('plus',18,2.2)+' Erste Prämie anlegen','d0b')}</section>`;
+      :`<section class="day0 pz0">${pic({})}<h2>Belohne dich selbst</h2><p>Leg fest, was du dir gönnen willst und was es kostet. Die Coins rechnet die App aus: Laufschuhe für 100 € sind 150 Coins.</p>${F('open|pzedit:',ic('plus',18,2.2)+' Erste Prämie anlegen','d0b')}</section>`;
     h+=`<div class="sec"><h2>Heute verdient</h2><span class="meta">${cs(dayN(t))}</span></div><div class="card rowsc">${now.length?now.map(x=>`<div class="feat"><span class="fent"><span>${esc(x[1])}</span><b>+${x[2]}</b></span></div>`).join(''):'<p class="hint" style="margin:0">Noch nichts. Trag dein Frühstück ein, das ist der erste Coin.</p>'}</div>`;
     h+=`<details class="tbl pzr"><summary>So verdienst du Coins</summary>${RULES.concat([REV]).map(([k,n,c])=>`<div class="feat"><span class="fent"><span>${n}</span><b>${hit.has(k)?ic('check',15,3)+' ':''}+${c}</b></span></div>`).join('')}<p class="hint">Jedes zählt einmal am Tag. Für deine Streak gibt es extra: nach 3 Tagen +3, nach 7 +5, nach 14 und 21 je +10, nach 30 +20, nach 50 und 75 je +30, ab 100 alle 50 Tage +50. Löschst du einen Eintrag, verschwindet auch sein Coin.</p></details>`;
     if(bs.length)h+=`<div class="sec"><h2>Eingelöst</h2></div><div class="card rowsc">${bs.slice(0,30).map(x=>{const p=rec('prize:'+x.p);return `<div class="feat pzb">${pic(p,'mini')}<span class="fent"><span>${esc(x.n)}<br><small>${dt(x.d,1)}</small></span><b>−${de(x.c)}</b></span></div>`}).join('')}</div>`;
@@ -124,17 +131,17 @@ const Coins=(()=>{
     }
     if(k==='pz'){
       const p=Object.assign({},rec('prize:'+s.id),{id:s.id}),b=balance(),c=num(p.c),t=inTime(c-b);
-      return `${pic(p,'big')}<h3 class="pzh">${esc(p.n)}</h3><p class="pzp">${ic('coin',18,2)} ${cs(c)}</p>${c<=b?F('pzbuy|'+s.id,`Für ${cs(c)} einlösen`,'d0b')+`<p class="hint" style="text-align:center">Danach hast du noch ${cs(b-c)}.</p>`:bar(b,c,'Fortschritt')+`<p class="hint" style="text-align:center">${de(Math.max(0,b))} von ${cs(c)}. Es fehlen noch ${de(c-b)}${t?`, bei deinem Tempo schaffst du das in ${t}`:''}.</p>`}${F('open|pzedit:'+s.id,'Prämie ändern','btn')}`;
+      return `${pic(p,'big')}<h3 class="pzh">${esc(p.n)}</h3><p class="pzp">${ic('coin',18,2)} ${cs(c)}${p.eur?`<small>Preis ${euro(p.eur)}</small>`:''}</p>${c<=b?F('pzbuy|'+s.id,`Für ${cs(c)} einlösen`,'d0b')+`<p class="hint" style="text-align:center">Danach hast du noch ${cs(b-c)}.</p>`:bar(b,c,'Fortschritt')+`<p class="hint" style="text-align:center">${de(Math.max(0,b))} von ${cs(c)}. Es fehlen noch ${de(c-b)}${t?`, bei deinem Tempo schaffst du das in ${t}`:''}.</p>`}${F('open|pzedit:'+s.id,'Prämie ändern','btn')}`;
     }
     if(k==='pzlist'){
       const l=prizes(true),done=new Set(buys().map(x=>String(x.p)));
-      return `${l.length?`<div class="rowsc">${l.map(p=>F('open|pzedit:'+p.id,`${pic(p,'mini')}<span><b>${esc(p.n)}</b><small>${cs(num(p.c))}${p.multi?', mehrmals einlösbar':done.has(p.id)?', eingelöst':''}</small></span>${ic('chevR',18,2)}`,'pzl')).join('')}</div>`:'<p class="hint" style="margin:0">Noch keine Prämie. Nimm etwas, worauf du dich wirklich freust, und dazu ein oder zwei kleine Belohnungen für zwischendurch.</p>'}${F('open|pzedit:',ic('plus',18,2.2)+' Neue Prämie','d0b')}`;
+      return `${l.length?`<div class="rowsc">${l.map(p=>F('open|pzedit:'+p.id,`${pic(p,'mini')}<span><b>${esc(p.n)}</b><small>${p.eur?euro(p.eur)+' = ':''}${cs(num(p.c))}${p.eur?'':', Preis fehlt noch'}${p.multi?', mehrmals einlösbar':done.has(p.id)?', eingelöst':''}</small></span>${ic('chevR',18,2)}`,'pzl')).join('')}</div>`:'<p class="hint" style="margin:0">Noch keine Prämie. Nimm etwas, worauf du dich wirklich freust, und dazu ein oder zwei kleine Belohnungen für zwischendurch.</p>'}${F('open|pzedit:',ic('plus',18,2.2)+' Neue Prämie','d0b')}`;
     }
     if(k==='pzedit'){
       const e=s.e;
       return `<div id="pz-prev">${pic(e,'big')}</div><div class="acts" style="margin-top:10px">${F('pzpic',okImg(e.img)?'Anderes Bild':'Bild wählen')}${okImg(e.img)?F('pzpicrm','Bild entfernen'):''}</div><input type="file" id="pz-file" accept="image/*" hidden aria-label="Bild der Prämie">
         <div class="lbl">Prämie</div><input id="pz-n" type="text" maxlength="60" value="${esc(e.n||'')}" placeholder="z. B. Laufschuhe kaufen" aria-label="Name der Prämie" autocomplete="off">
-        <div class="lbl">Kosten in Coins</div><input id="pz-c" type="text" inputmode="numeric" maxlength="6" value="${e.c||''}" placeholder="z. B. 135" aria-label="Kosten in Coins" autocomplete="off"><p class="hint" id="pz-t" style="margin:6px 0 0">${timeTxt(e.c)}</p>
+        <div class="lbl">Preis in Euro</div><input id="pz-c" type="text" inputmode="decimal" maxlength="12" value="${e.eur?esc(euro(e.eur).replace(' €','')):''}" placeholder="z. B. 100" aria-label="Preis in Euro" autocomplete="off"><div id="pz-t" aria-live="polite">${costTxt(e)}</div>
         ${sw('pzmulti',e.multi,'Mehrmals einlösbar','Für kleine Belohnungen wie einen Kinoabend')}<div class="acts">${s.isNew?'':F('pzdel','Löschen','del')}<button type="submit" class="ok">Speichern</button></div>`;
     }
     if(k==='auslist'){
@@ -150,7 +157,9 @@ const Coins=(()=>{
     return '';
   }
   const timeTxt=c=>{const b=balance(),n=num(c);if(!(n>0))return'An einem guten Tag verdienst du etwa 10 bis 15 Coins.';if(n<=b)return'Dafür reichen deine Coins schon.';const t=inTime(n-b);return t?`Bei deinem Tempo hast du das in ${t}.`:`Das sind etwa ${pl(Math.max(1,Math.round((n-b)/12)),'guter Tag','gute Tage')}.`};
-  const readPz=()=>{const e=S().e;e.n=val('pz-n');e.c=Math.round(num(val('pz-c')))},readAu=()=>{const e=S().e;e.f=val('au-f');e.t=val('au-t')};
+  const costTxt=e=>`${num(e.c)>0?`<p class="pzeq">${ic('coin',20,2)}<b>${cs(e.c)}</b></p>`:''}<p class="hint" style="margin:6px 0 0">${e.eur||!(num(e.c)>0)?'1 € sind 1,5 Coins, aufgerundet. ':'So hast du es früher festgelegt. Mit einem Preis wird neu gerechnet. '}${timeTxt(e.c)}</p>`;
+  function setEur(e,v){if(v.trim()){e.eur=readEur(v);e.c=coinsFor(e.eur)}else if(e.eur!==undefined){e.eur=0;e.c=0}}   // leeres Feld bei einer alten Prämie lässt die Coins stehen
+  const readPz=()=>{const e=S().e;e.n=val('pz-n');setEur(e,val('pz-c'))},readAu=()=>{const e=S().e;e.f=val('au-f');e.t=val('au-t')};
   const again=f=>{const p=document.querySelector('#sheet .panel'),y=p?p.scrollTop:0;f();C.body();if(p)p.scrollTop=y};
   // Gemeinsamer Teil der Auszeit: nur Zeitraum und Name, damit der Essensplan auf beiden Handys Bescheid weiß
   function share(id,p){const l=(settings.off||[]).filter(x=>x.id!==id&&x.t>=addDays(today(),-60));if(p&&p.me&&!p.del)l.push({id,f:p.f,t:p.t,n:p.n});if(l.length)settings.off=l;else delete settings.off;saveC()}
@@ -182,8 +191,8 @@ const Coins=(()=>{
   function submit(k){
     const s=S();
     if(k==='pzedit'){
-      readPz();const e=s.e;if(!e.n){toast('Gib der Prämie einen Namen.',true);return true}if(!(e.c>=1&&e.c<=100000)){toast('Trag die Kosten in Coins ein, von 1 bis 100.000.',true);return true}
-      edit('prize:'+s.id,o=>Object.assign(o,{n:e.n.slice(0,60),c:e.c,img:okImg(e.img)?e.img:e.img==='idb'?'idb':'',multi:!!e.multi}));closeSheet();render();toast(s.isNew?'Prämie angelegt. Viel Spaß beim Sammeln!':'Prämie gespeichert',true);return true;
+      readPz();const e=s.e;if(!e.n){toast('Gib der Prämie einen Namen.',true);return true}if(!(e.c>=1&&(!e.eur||e.eur<=50000))){toast('Trag den Preis in Euro ein, höchstens 50.000 €.',true);return true}
+      edit('prize:'+s.id,o=>Object.assign(o,{n:e.n.slice(0,60),c:e.c,img:okImg(e.img)?e.img:e.img==='idb'?'idb':'',multi:!!e.multi},e.eur?{eur:e.eur}:{}));closeSheet();render();toast(s.isNew?'Prämie angelegt. Viel Spaß beim Sammeln!':'Prämie gespeichert',true);return true;
     }
     if(k==='ausedit'){
       readAu();const e=s.e,id=s.id;if(!e.f||!e.t){toast('Bitte beide Tage wählen.',true);return true}if(e.t<e.f){toast('Der letzte Tag liegt vor dem ersten.',true);return true}if(nDays(e.f,e.t)>366){toast('Eine Auszeit kann höchstens ein Jahr dauern.',true);return true}
@@ -197,7 +206,7 @@ const Coins=(()=>{
     return ['streak','pz','pzlist','auslist'].includes(k);
   }
   function input(t){
-    if(t.id==='pz-c'){$('pz-t').textContent=timeTxt(t.value);return true}
+    if(t.id==='pz-c'){const e=S().e;setEur(e,t.value);$('pz-t').innerHTML=costTxt(e);return true}
     return t.id==='pz-n'||t.id==='au-f'||t.id==='au-t';
   }
   async function change(t){
@@ -206,7 +215,7 @@ const Coins=(()=>{
     try{const img=await coverFromFile(f,640,.74);if(S().e!==e)return;readPz();e.img=img;C.body()}catch(x){toast('Das Bild konnte nicht geladen werden.',true)}
   }
   const moreHTML=()=>{const t=today(),n=prizes(true).length,p=off(t)||pauses().find(x=>x.f>t);return `<div class="sec"><h2>Motivation</h2></div>`
-    +F('open|pzlist',`<em>${ic('gift',22,1.8)}</em><span>Meine Prämien verwalten<small>${n?pl(n,'Prämie','Prämien')+', '+cs(balance())+' gesammelt':'Belohnungen und ihre Kosten festlegen'}</small></span><i>${ic('chevR',18,2)}</i>`,'lqrow big')
+    +F('open|pzlist',`<em>${ic('gift',22,1.8)}</em><span>Meine Prämien verwalten<small>${n?pl(n,'Prämie','Prämien')+', '+cs(balance())+' gesammelt':'Belohnungen und ihren Preis festlegen'}</small></span><i>${ic('chevR',18,2)}</i>`,'lqrow big')
     +F('open|auslist',`<em>${ic('sun',22,1.8)}</em><span>Urlaub und Auszeiten<small>${p?`${esc(p.n)}, ${span(p)}`:'Streaks schützen, Pläne pausieren'}</small></span><i>${ic('chevR',18,2)}</i>`,'lqrow big')};
   return{TITLE,body,click,submit,input,change,page,top,card,chips,line,moreHTML,did,gain,total,balance,reset,off,trainOff,mealOff,wkStart,endOf,lostWeeks,dt,dayN,onDay,pauses,START};
 })();
