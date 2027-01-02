@@ -46,7 +46,7 @@ const Guide=(()=>{
     }
     if(h>=4&&h<11){
       const w=dates().filter(d=>num(day(d).w)>0).pop();
-      add(p.h&&p.goal!=='halten'&&(!w||w<=addDays(t,-3)),{id:'w',ic:'chart',t:'Kurz auf die Waage?',p:w?'Zuletzt hast du dich vor '+Math.round((new Date(t+'T12:00')-new Date(w+'T12:00'))/864e5)+' Tagen gewogen. Schwankungen sind normal, der Trend zählt.':'Zwei bis drei Mal pro Woche reicht.',b:`<div class="fw"><input id="as-w" type="text" inputmode="decimal" placeholder="${w?de(num(day(w).w),1):'z. B. 82,4'}" aria-label="Gewicht in Kilogramm"><span>kg</span>${F('gw','Speichern','btn main')}</div>`});
+      add(p.h&&p.goal!=='halten'&&(!w||w<=addDays(t,-3)),{id:'w',ic:'chart',t:'Kurz auf die Waage?',p:w?'Zuletzt hast du dich vor '+Math.round((new Date(t+'T12:00')-new Date(w+'T12:00'))/864e5)+' Tagen gewogen. Schwankungen von einem Tag zum anderen sind normal.':'Zwei bis drei Mal pro Woche reicht.',b:`<div class="fw"><input id="as-w" type="text" inputmode="decimal" placeholder="${w?de(num(day(w).w),1):'z. B. 82,4'}" aria-label="Gewicht in Kilogramm"><span>kg</span>${F('gw','Speichern','btn main')}</div>`});
     }
     if(food){add(h>=8&&h<11&&!ate('F'),meal('F'));add(h>=13&&h<17&&!ate('M'),meal('M'))}
     // Woche planen und einkaufen, abends erst nach den kurzen Fragen

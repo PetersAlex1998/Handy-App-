@@ -119,10 +119,7 @@ const Fit=(()=>{
   /* ---------- Rechnen ---------- */
   const ACT=[[1.3,'Kaum Bewegung, viel Sitzen'],[1.45,'Sitzend, etwas Gehen im Alltag'],[1.6,'Viel auf den Beinen oder 2–3× Sport'],[1.75,'Körperliche Arbeit oder 4–5× Sport']];
   const weights=()=>dates().filter(d=>num(day(d).w)>0).map(d=>({d,w:num(day(d).w)}));
-  function trend(){                       // gleitender Mittelwert, damit Wasser und Tagesform nicht täuschen
-    let t=null,p=null;
-    return weights().map(x=>{if(t===null)t=x.w;else{const n=Math.max(1,Math.round((new Date(x.d)-new Date(p))/864e5));t+=(x.w-t)*(1-Math.pow(0.87,n))}p=x.d;return{d:x.d,w:x.w,t:r1(t)}});
-  }
+  const sgn=(n,u=' kg')=>(n>0?'+':n<0?'−':'±')+de(Math.abs(n),1)+u,kurz=d=>new Date(d+'T00:00').toLocaleDateString('de-DE',{day:'numeric',month:'short'});
   const KG=7700;                          // kcal je kg Körpergewicht, üblicher Näherungswert
   const dist=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5);
   const lang=d=>new Date(d+'T00:00').toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'});
@@ -159,20 +156,25 @@ const Fit=(()=>{
     }
     return{bmr:Math.round(bmr),act,useM,tdee:Math.round(tdee),def:Math.round(def),target:Math.round(tdee)-Math.round(def),floor,notes,plan,prot:Math.round(1.6*Math.min(w,25*m2)/5)*5};
   }
-  const curW=()=>{const t=trend();return t.length?t[t.length-1].t:0};
-  /* Echter Verbrauch der letzten 28 Tage: gegessen minus das, was der Gewichtstrend gespeichert oder abgebaut hat.
+  const curW=()=>{const t=weights();return t.length?t[t.length-1].w:0};   // zuletzt gewogen
+  /* Trend = einfacher Schnitt aller Messungen der letzten 7 Tage. Kalorienbedarf und Plan rechnen damit, damit ein einzelner
+     Tag mit viel Wasser oder Salz nichts verschiebt. nw = gerade eingetipptes, noch nicht gespeichertes Gewicht von heute. */
+  const week7=l=>{const e=l[l.length-1];return e?l.filter(x=>x.d>addDays(e.d,-7)):[]};
+  const mean=l=>l.length?r1(l.reduce((n,x)=>n+x.w,0)/l.length):0;
+  function trendW(nw){if(nw===undefined||nw===curW())return mean(week7(weights()));return nw>0?mean(week7(weights().filter(x=>x.d<today()).concat({d:today(),w:nw}))):0}
+  /* Echter Verbrauch der letzten 28 Tage: gegessen minus das, was laut Waage dazukam oder abgebaut wurde.
      Nur mit genug Einträgen, sonst täuscht die Zahl. Heute zählt nicht, der Tag ist noch offen. */
   function measured(p){
-    const end=addDays(today(),-1),ds=last(28,end),f=ds.filter(d=>(day(d).eat||[]).length&&day(d).full),t=trend().filter(x=>x.d>=ds[0]&&x.d<=end);
+    const end=addDays(today(),-1),ds=last(28,end),f=ds.filter(d=>(day(d).eat||[]).length&&day(d).full),t=weights().filter(x=>x.d>=ds[0]&&x.d<=end);
     const span=t.length>1?dist(t[0].d,t[t.length-1].d):0,res={days:f.length,weighs:t.length,ok:false};
     if(f.length<21||t.length<8||span<18)return res;
     const mx=t.reduce((s,x)=>s+dist(ds[0],x.d),0)/t.length,my=t.reduce((s,x)=>s+x.w,0)/t.length;
     const sl=t.reduce((s,x)=>s+(dist(ds[0],x.d)-mx)*(x.w-my),0)/t.reduce((s,x)=>s+Math.pow(dist(ds[0],x.d)-mx,2),0);   // kg pro Tag
-    const k=f.reduce((s,d)=>s+sum(d).k,0)/f.length-sl*KG,c=calc(Object.assign({},p,{base:''}),curW());
+    const k=f.reduce((s,d)=>s+sum(d).k,0)/f.length-sl*KG,c=calc(Object.assign({},p,{base:''}),trendW());
     if(!c||k<c.tdee*.65||k>c.tdee*1.4)return Object.assign(res,{odd:true});
     return Object.assign(res,{ok:true,kcal:Math.round(k)});
   }
-  function goal(){const p=prof(),me=measured(p),c=calc(p,curW(),me.ok?me:null),m=num(p.man);return{kcal:m>0?Math.round(m):c?c.target:0,prot:c?c.prot:0,c,man:m>0}}
+  function goal(){const p=prof(),me=measured(p),c=calc(p,trendW(),me.ok?me:null),m=num(p.man);return{kcal:m>0?Math.round(m):c?c.target:0,prot:c?c.prot:0,c,man:m>0}}
   const planW=(pl,d)=>pl.w0-(pl.w0-pl.gw)*clamp(dist(pl.from,d)/pl.days,0,1);
   const sum=d=>{
     const o=day(d),t={k:0,p:0,c:0,f:0};
@@ -256,10 +258,10 @@ const Fit=(()=>{
       const i=[1,2,3,4,5,6].find(i=>pf(addDays(t,i)).length);
       [v,x]=i?[i===1?'Morgen':new Date(addDays(t,i)+'T00:00').toLocaleDateString('de-DE',{weekday:'long'}),pf(addDays(t,i))[0].n]:w.done?[w.done+(w.done===1?' Training':' Trainings'),'diese Woche']:['Loslegen','Plan, Ziele, Entwicklung'];
     }
-    const tr=trend().filter(z=>z.d>=addDays(t,-90)),l=trend().pop(),dw=week(t).dw;let sp='';
-    if(tr.length>1){const a=Math.min(...tr.map(z=>z.t)),z1=Math.max(...tr.map(z=>z.t)),d0=+new Date(tr[0].d),d1=+new Date(tr[tr.length-1].d);
-      sp=`<svg viewBox="0 0 140 36" fill="none" aria-hidden="true"><polyline points="${tr.map(z=>r1(4+(+new Date(z.d)-d0)/(d1-d0)*132)+','+r1(z1-a<.05?18:5+(z1-z.t)/(z1-a)*26)).join(' ')}"/></svg>`}
-    return `<div class="tl2">${F('seg|train',`<b>Training</b><strong>${v}</strong><small>${esc(x)}</small><span class="wk7">${w.days.map(q=>`<i class="${q.done.length?'g':q.plan.length?'p':''}"></i>`).join('')}</span>`,'tt blue','aria-label="Training öffnen"')}${F('seg|weight',`<b>Gewicht</b><strong>${l?de(l.t,1)+' kg':'–'}</strong><small>${!l?'Noch kein Eintrag':dw===null?'Trend':(dw>0?'+':dw<0?'−':'±')+de(Math.abs(dw),1)+' kg in 7 Tagen'}</small>${sp}`,'tt green','aria-label="Gewicht öffnen"')}</div>`;
+    const al=weights(),tr=al.filter(z=>z.d>=addDays(t,-90)),l=al[al.length-1],dw=week(t).dw;let sp='';
+    if(tr.length>1){const a=Math.min(...tr.map(z=>z.w)),z1=Math.max(...tr.map(z=>z.w)),d0=+new Date(tr[0].d),d1=+new Date(tr[tr.length-1].d);
+      sp=`<svg viewBox="0 0 140 36" fill="none" aria-hidden="true"><polyline points="${tr.map(z=>r1(4+(+new Date(z.d)-d0)/(d1-d0)*132)+','+r1(z1-a<.05?18:5+(z1-z.w)/(z1-a)*26)).join(' ')}"/></svg>`}
+    return `<div class="tl2">${F('seg|train',`<b>Training</b><strong>${v}</strong><small>${esc(x)}</small><span class="wk7">${w.days.map(q=>`<i class="${q.done.length?'g':q.plan.length?'p':''}"></i>`).join('')}</span>`,'tt blue','aria-label="Training öffnen"')}${F('seg|weight',`<b>Gewicht</b><strong>${l?de(l.w,1)+' kg':'–'}</strong><small>${!l?'Noch kein Eintrag':dw?sgn(dw.n)+' seit '+kurz(dw.d):'gewogen am '+kurz(l.d)}</small>${sp}`,'tt green','aria-label="Gewicht öffnen"')}</div>`;
   }
   function eatCard(isT){
     const o=day(date),g=goal(),s=sum(date),p=prof(),rest=g.kcal-s.k;let h='';
@@ -318,32 +320,32 @@ const Fit=(()=>{
     const wm=weekMins(date),mg=moveGoal();
     h+=`<div class="card fcard"><div class="fh"><b>Bewegung</b><span>${de(wm)} von ${de(mg)} Min. diese Woche${wm>=mg?' '+ic('check',15,3):''}</span></div>${bar(wm,mg,'Bewegung')}${(o.move||[]).map(m=>`<div class="feat"><span class="fent"><span>${esc(m.t)}</span><b>${de(m.min)} Min.</b></span>${F('movedel|'+m.id,ic('x',16,2),'fx',`aria-label="${esc(m.t)} entfernen"`)}</div>`).join('')}<div class="frow2">${F('movequick|Spaziergang|30','Spaziergang 30','btn')}${F('open|move',ic('plus',16,2.2)+' Aktivität','btn main')}</div></div>`;
     // Gewicht
-    const tr=trend(),l=tr[tr.length-1];
-    h+=`<div class="card fcard"><div class="fh"><b>Gewicht</b><span>${l?'Trend '+de(l.t,1)+' kg':'Noch kein Eintrag'}</span></div><div class="fw"><input id="fit-w" type="text" inputmode="decimal" placeholder="${l?de(l.w,1):'z. B. 82,4'}" value="${num(o.w)?de(o.w,1):''}" aria-label="Gewicht in Kilogramm"><span>kg</span>${F('weight','Speichern','btn main')}</div>${F('open|body','Bilder und Maße eintragen','link')}</div>`;
+    const l=weights().pop();
+    h+=`<div class="card fcard"><div class="fh"><b>Gewicht</b><span>${l?'zuletzt '+de(l.w,1)+' kg':'Noch kein Eintrag'}</span></div><div class="fw"><input id="fit-w" type="text" inputmode="decimal" placeholder="${l?de(l.w,1):'z. B. 82,4'}" value="${num(o.w)?de(o.w,1):''}" aria-label="Gewicht in Kilogramm"><span>kg</span>${F('weight','Speichern','btn main')}</div>${F('open|body','Bilder und Maße eintragen','link')}</div>`;
     return h;
   }
   
   const SN={F:'Frühstück',M:'Mittag',A:'Abend',S:'Snack'};
   function chart(){
-    const all=trend(),from=addDays(today(),-90),l=all.filter(x=>x.d>=from);
+    const from=addDays(today(),-90),l=weights().filter(x=>x.d>=from);
     if(l.length<2)return `<div class="empty" style="padding:16px 8px"><b>Noch keine Kurve</b>Ab zwei Wiegetagen siehst du hier deinen Verlauf. Am besten morgens und immer unter gleichen Bedingungen.</div>`;
-    const W=340,H=170,L=34,R=44,T=12,B=22,vs=l.flatMap(x=>[x.w,x.t]);
+    const W=340,H=170,L=34,R=44,T=12,B=22,vs=l.map(x=>x.w);
     let lo=Math.floor(Math.min(...vs)-.5),hi=Math.ceil(Math.max(...vs)+.5);
     const t0=+new Date(l[0].d),t1=+new Date(l[l.length-1].d),X=d=>L+(+new Date(d)-t0)/(t1-t0)*(W-L-R),Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
-    const sd=d=>new Date(d+'T00:00').toLocaleDateString('de-DE',{day:'numeric',month:'short'}),e=l[l.length-1];
-    return `<div class="fchart" data-chart="${esc(JSON.stringify(l.map(x=>[r1(X(x.d)),r1(Y(x.t)),`${sd(x.d)}: Trend ${de(x.t,1)} kg, gewogen ${de(x.w,1)} kg`])))}"><p class="fcap" aria-live="polite">Linie: Trend. Punkte: einzelne Messungen.</p><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gewichtstrend von ${de(l[0].t,1)} auf ${de(e.t,1)} Kilogramm">
+    const sd=kurz,e=l[l.length-1];
+    return `<div class="fchart" data-chart="${esc(JSON.stringify(l.map(x=>[r1(X(x.d)),r1(Y(x.w)),`${sd(x.d)}: ${de(x.w,1)} kg`])))}"><p class="fcap" aria-live="polite">Deine Messungen auf der Waage.</p><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gewicht von ${de(l[0].w,1)} auf ${de(e.w,1)} Kilogramm">
       ${[lo,(lo+hi)/2,hi].map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${de(v,1)}</text>`).join('')}
       <text x="${L}" y="${H-4}">${sd(l[0].d)}</text><text x="${W-R}" y="${H-4}" text-anchor="end">${sd(e.d)}</text>
-      ${l.map(x=>`<circle cx="${r1(X(x.d))}" cy="${r1(Y(x.w))}" r="2.5" class="raw"/>`).join('')}
-      <polyline points="${l.map(x=>r1(X(x.d))+','+r1(Y(x.t))).join(' ')}" class="tl"/>
-      <circle cx="${r1(X(e.d))}" cy="${r1(Y(e.t))}" r="4" class="end"/><text x="${W-R+8}" y="${Y(e.t)+4}" class="lab">${de(e.t,1)}</text>
+      <polyline points="${l.map(x=>r1(X(x.d))+','+r1(Y(x.w))).join(' ')}" class="tl"/>
+      ${l.length<25?l.slice(0,-1).map(x=>`<circle cx="${r1(X(x.d))}" cy="${r1(Y(x.w))}" r="3.2" class="end"/>`).join(''):''}
+      <circle cx="${r1(X(e.d))}" cy="${r1(Y(e.w))}" r="4.5" class="end"/><text x="${W-R+8}" y="${Y(e.w)+4}" class="lab">${de(e.w,1)}</text>
       <line class="xh" y1="${T}" y2="${H-B}" x1="0" x2="0" visibility="hidden"/></svg></div>
-      <details class="tbl"><summary>Als Tabelle</summary><table><thead><tr><th>Tag</th><th>Gewogen</th><th>Trend</th></tr></thead><tbody>${l.slice().reverse().map(x=>`<tr><td>${sd(x.d)}</td><td>${de(x.w,1)} kg</td><td>${de(x.t,1)} kg</td></tr>`).join('')}</tbody></table></details>`;
+      <details class="tbl"><summary>Als Tabelle</summary><table><thead><tr><th>Tag</th><th>Gewogen</th><th>Änderung</th></tr></thead><tbody>${l.map((x,i)=>`<tr><td>${sd(x.d)}</td><td>${de(x.w,1)} kg</td><td>${i?sgn(r1(x.w-l[i-1].w)):'–'}</td></tr>`).reverse().join('')}</tbody></table></details>`;
   }
   function week(end){
     const ds=last(7,end),g=goal().kcal,f=ds.filter(d=>(day(d).eat||[]).length);
-    const fu=f.filter(d=>day(d).full),ks=fu.map(d=>sum(d).k),sl=ds.map(d=>num(day(d).sl)).filter(x=>x>0),tr=trend().filter(x=>x.d<=end),old=tr.filter(x=>x.d<=addDays(end,-7)).pop(),nw=tr[tr.length-1];
-    return{full:fu.length,sleep:sl.length?sl.reduce((a,b)=>a+b,0)/sl.length:0,food:f.length,avg:ks.length?ks.reduce((a,b)=>a+b,0)/ks.length:0,inGoal:g?fu.filter(d=>sum(d).k<=(num(day(d).g)||g)*1.05).length:0,water:ds.filter(d=>num(day(d).water)>=waterGoal()).length,cola:ds.filter(d=>day(d).cola===0).length,sweet:ds.filter(d=>day(d).sweet===0).length,move:ds.reduce((s,d)=>s+mins(d),0),dw:old&&nw&&nw.d>addDays(end,-7)?r1(nw.t-old.t):null};
+    const fu=f.filter(d=>day(d).full),ks=fu.map(d=>sum(d).k),sl=ds.map(d=>num(day(d).sl)).filter(x=>x>0),tr=weights().filter(x=>x.d<=end),nw=tr[tr.length-1],old=nw&&tr.filter(x=>dist(x.d,nw.d)>=5&&dist(x.d,nw.d)<=14).sort((a,b)=>Math.abs(dist(a.d,nw.d)-7)-Math.abs(dist(b.d,nw.d)-7))[0];
+    return{full:fu.length,sleep:sl.length?sl.reduce((a,b)=>a+b,0)/sl.length:0,food:f.length,avg:ks.length?ks.reduce((a,b)=>a+b,0)/ks.length:0,inGoal:g?fu.filter(d=>sum(d).k<=(num(day(d).g)||g)*1.05).length:0,water:ds.filter(d=>num(day(d).water)>=waterGoal()).length,cola:ds.filter(d=>day(d).cola===0).length,sweet:ds.filter(d=>day(d).sweet===0).length,move:ds.reduce((s,d)=>s+mins(d),0),dw:old&&nw.d>addDays(end,-7)?{n:r1(nw.w-old.w),d:old.d}:null};
   }
   // Balken mit Ziellinie. rows = [Achsentext, Wert, hell, Text beim Antippen, Tabellenzeile]
   function bars(rows,goalV,cap,lab,head){
@@ -353,16 +355,16 @@ const Fit=(()=>{
       <details class="tbl"><summary>Als Tabelle</summary><table><thead><tr>${head.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.slice().reverse().map(x=>`<tr>${x[4].map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`;
   }
   const big=(v,l,sub)=>`<div class="hbig"><b>${v}</b><span>${l}</span></div>${sub?`<p class="hsub">${sub}</p>`:''}`;
-  const planDiff=(g,tr)=>{const l=tr[tr.length-1];return g.c&&g.c.plan&&l?r1(l.t-planW(g.c.plan,l.d)):null};
-  // Überschrift: Veränderung im Gewichtstrend der letzten vier Wochen
+  const planDiff=(g,tr)=>{const l=tr[tr.length-1];return g.c&&g.c.plan&&l?r1(trendW()-planW(g.c.plan,l.d)):null};
+  // Überschrift: Veränderung des Gewichts in den letzten vier Wochen
   function histTop(){
-    const tr=trend(),l=tr[tr.length-1],g=goal(),p=prof(),set=(a,b)=>{$('h1').textContent=a;$('sub').textContent=b;$('sub').hidden=!b};
+    const tr=weights(),l=tr[tr.length-1],g=goal(),p=prof(),set=(a,b)=>{$('h1').textContent=a;$('sub').textContent=b;$('sub').hidden=!b};
     if(tr.length<2){set('Dein Verlauf','Ab zwei Wiegetagen siehst du hier, wohin es geht.');return}
     const ago=dist(l.d,today());if(ago>14){set('Zeit für die Waage.',`Zuletzt gewogen hast du dich vor ${ago} Tagen.`);return}
-    const o=tr.filter(x=>x.d<=addDays(l.d,-28)).pop()||tr[0],span=dist(o.d,l.d),d=r1(l.t-o.t),w=Math.round(span/7);
+    const o=tr.filter(x=>x.d<=addDays(l.d,-28)).pop()||tr[0],span=dist(o.d,l.d),d=r1(l.w-o.w),w=Math.round(span/7);
     const time=span<12?span===1?'einem Tag':span+' Tagen':w<=12?['zwei','drei','vier','fünf','sechs','sieben','acht','neun','zehn','elf','zwölf'][w-2]+' Wochen':w+' Wochen';
-    const di=planDiff(g,tr),left=r1(l.t-num(p.gw)),lose=p.goal!=='halten';
-    const sub=!lose?'Dein Ziel ist, das Gewicht zu halten.':num(p.gw)>0&&left<=0?'Dein Zielgewicht ist erreicht.':di!==null&&di<=.3?'Du bist auf Kurs für dein Ziel.':di!==null?`Dein Plan ist dir gerade ${de(di,1)} kg voraus.`:num(p.gw)>0?`Noch ${de(left,1)} kg bis zum Ziel.`:'Gerechnet mit dem Trend, nicht mit einzelnen Tagen.';
+    const di=planDiff(g,tr),left=r1(l.w-num(p.gw)),lose=p.goal!=='halten';
+    const sub=!lose?'Dein Ziel ist, das Gewicht zu halten.':num(p.gw)>0&&left<=0?'Dein Zielgewicht ist erreicht.':di!==null&&di<=.5?'Du bist auf Kurs für dein Ziel.':di!==null?`Dein Plan ist dir gerade ${de(di,1)} kg voraus.`:num(p.gw)>0?`Noch ${de(left,1)} kg bis zum Ziel.`:'Einzelne Tage schwanken. Was zählt, ist die Richtung.';
     set(Math.abs(d)<.2?`Stabil seit ${time}.`:`${de(Math.abs(d),1)} kg ${d<0?'weniger':'mehr'}\nin ${time}.`,sub);
   }
   function foodChart(g){
@@ -373,10 +375,10 @@ const Fit=(()=>{
       +bars(ds.map(d=>{const f=!!day(d).full,z=!has(d)?'nichts eingetragen':de(k(d))+' kcal'+(f?'':', noch offen');return[wd(d),has(d)?k(d):0,!f,`${sd(d)}: ${z}`,[sd(d),has(d)?de(k(d))+' kcal':'–',!has(d)?'':f?'ja':'nein']]}),g.kcal,(g.kcal?'Gestrichelt: dein Ziel. ':'')+'Hell: Tag noch nicht abgeschlossen.','Kalorien pro Tag in den letzten zwei Wochen',['Tag','Gegessen','Vollständig']);
   }
   function weightChart(p,g,tr){
-    let h=(tr.length?big(de(tr[tr.length-1].t,1),'kg im Trend'):'')+chart();
-    if(tr.length>1){const d=r1(tr[tr.length-1].t-tr[0].t),gw=num(p.gw),left=r1(tr[tr.length-1].t-gw);h+=`<p class="fnote">Seit dem Start: <b>${d>0?'+':d<0?'−':'±'}${de(Math.abs(d),1)} kg</b>${gw>0&&p.goal!=='halten'?left>0?`, noch ${de(left,1)} kg bis zum Ziel`:', Ziel erreicht':''}.</p>`}
+    const t7=week7(tr);let h=(tr.length?big(de(tr[tr.length-1].w,1),'kg '+(tr[tr.length-1].d===today()?'heute':'am '+kurz(tr[tr.length-1].d)),t7.length>1?`Trend ${de(mean(t7),1)} kg, der Schnitt aus ${t7.length} Messungen in 7 Tagen. Damit rechnen Plan und Kalorienbedarf.`:''):'')+chart();
+    if(tr.length>1){const d=r1(tr[tr.length-1].w-tr[0].w),gw=num(p.gw),left=r1(tr[tr.length-1].w-gw);h+=`<p class="fnote">Seit dem Start: <b>${sgn(d)}</b>${gw>0&&p.goal!=='halten'?left>0?`, noch ${de(left,1)} kg bis zum Ziel`:', Ziel erreicht':''}.</p>`}
     const di=planDiff(g,tr);
-    if(di!==null){const pl=g.c.plan;h+=`<p class="fnote"><b>Dein Plan:</b> ${de(pl.gw,1)} kg bis ${lang(pl.by)}. ${Math.abs(di)<=.3?'Du liegst genau im Plan.':di<0?`Du bist dem Plan ${de(-di,1)} kg voraus.`:`Der Plan ist dir gerade ${de(di,1)} kg voraus. Das ist kein Rückschritt: Rechne ihn einfach neu und mach in deinem Tempo weiter.`}</p>${di>.5?F('replan','Plan ab heute neu berechnen','btn'):''}`}
+    if(di!==null){const pl=g.c.plan;h+=`<p class="fnote"><b>Dein Plan:</b> ${de(pl.gw,1)} kg bis ${lang(pl.by)}. ${Math.abs(di)<=.5?'Du liegst im Plan.':di<0?`Du bist dem Plan ${de(-di,1)} kg voraus.`:`Der Plan ist dir gerade ${de(di,1)} kg voraus. ${di>1?'Das ist kein Rückschritt: Rechne ihn einfach neu und mach in deinem Tempo weiter.':'So viel schwankt das Gewicht oft schon von Tag zu Tag.'}`}</p>${di>1?F('replan','Plan ab heute neu berechnen','btn'):''}`}
     return h;
   }
   // Ein einziger Rat, der wichtigste zuerst
@@ -396,10 +398,10 @@ const Fit=(()=>{
     return eatCard(true)+`<div class="card fcard">${foodChart(g)}</div><div class="tl2"><div class="tt green"><b>Im Kalorienziel</b><strong>${g.kcal&&a.full?`${a.inGoal} von ${a.full}`:'–'}</strong><small>${!g.kcal?'Noch kein Ziel eingerichtet':a.full?(a.full===1?'vollständigem Tag':'vollständigen Tagen')+', letzte 7 Tage':'Noch kein vollständiger Tag'}</small></div>${F('open|profile',`<b>Dein Ziel</b><strong>${g.kcal?de(g.kcal):'Einrichten'}</strong><small>${g.kcal?'kcal pro Tag, antippen zum Ändern':'Fünf Angaben genügen'}</small>`,'tt rose')}</div>
       <div class="pmeal nstep"><b>Dein nächster Schritt</b><p>${tx}</p>${bt||''}</div><div class="sec"><h2>Nährstoffe im Schnitt</h2><span class="meta">vollständige Tage</span></div><div class="card"><div class="ftiles">${tile(av('p'),'Eiweiß'+(g.prot?', Ziel '+g.prot+' g':''))+tile(av('c'),'Kohlenhydrate')+tile(av('f'),'Fett')}</div></div>`;
   }
-  const weighCard=(o,l)=>`<div class="card fcard"><div class="fh"><b>Gewicht eintragen</b><span>${num(o.w)?'heute schon gewogen':l?'Trend '+de(l.t,1)+' kg':''}</span></div><div class="fw"><input id="fit-w" type="text" inputmode="decimal" placeholder="${l?de(l.w,1):'z. B. 82,4'}" value="${num(o.w)?de(o.w,1):''}" aria-label="Gewicht in Kilogramm"><span>kg</span>${F('weight','Speichern','btn main')}</div></div>`;
+  const weighCard=(o,l)=>`<div class="card fcard"><div class="fh"><b>Gewicht eintragen</b><span>${num(o.w)?'heute schon gewogen':l?'zuletzt '+de(l.w,1)+' kg':''}</span></div><div class="fw"><input id="fit-w" type="text" inputmode="decimal" placeholder="${l?de(l.w,1):'z. B. 82,4'}" value="${num(o.w)?de(o.w,1):''}" aria-label="Gewicht in Kilogramm"><span>kg</span>${F('weight','Speichern','btn main')}</div></div>`;
   function weightHTML(){
-    const p=prof(),g=goal(),tr=trend(),l=tr[tr.length-1],a=week(today()),gw=num(p.gw),left=l?r1(l.t-gw):0;
-    return weighCard(day(date),l)+`<div class="card fcard">${weightChart(p,g,tr)}</div><div class="tl2"><div class="tt green"><b>Letzte 7 Tage</b><strong>${a.dw===null?'–':(a.dw>0?'+':a.dw<0?'−':'±')+de(Math.abs(a.dw),1)+' kg'}</strong><small>im Trend</small></div>${F('open|profile',`<b>Zielgewicht</b><strong>${gw?de(gw,1)+' kg':'Festlegen'}</strong><small>${gw&&l&&p.goal!=='halten'?left>0?`noch ${de(left,1)} kg`:'erreicht':'antippen zum Ändern'}</small>`,'tt blue')}</div>`+Shots.html();
+    const p=prof(),g=goal(),tr=weights(),l=tr[tr.length-1],a=week(today()),gw=num(p.gw),left=l?r1(l.w-gw):0;
+    return weighCard(day(date),l)+`<div class="card fcard">${weightChart(p,g,tr)}</div><div class="tl2"><div class="tt green"><b>Zur Vorwoche</b><strong>${a.dw?sgn(a.dw.n):'–'}</strong><small>${a.dw?'seit '+kurz(a.dw.d):'noch kein Vergleich'}</small></div>${F('open|profile',`<b>Zielgewicht</b><strong>${gw?de(gw,1)+' kg':'Festlegen'}</strong><small>${gw&&l&&p.goal!=='halten'?left>0?`noch ${de(left,1)} kg`:'erreicht':'antippen zum Ändern'}</small>`,'tt blue')}</div>`+Shots.html();
   }
   function habitHTML(){
     const p=prof(),a=week(today());
@@ -414,7 +416,7 @@ const Fit=(()=>{
   }
   function moreHTML(){
     const g=goal(),w=who();
-    return `<div class="sec" style="margin-top:6px"><h2>Mein Kalorienbedarf</h2></div><div class="card"><b>${g.kcal?de(g.kcal)+' kcal pro Tag':'Noch nicht eingerichtet'}</b><p class="hint" style="margin:4px 0 0">${g.kcal?(g.man?'Von dir selbst festgelegt.':(g.c.useM?'Berechnet aus deinem gemessenen Verbrauch.':'Berechnet aus deinen Angaben und deinem Gewichtstrend.')+(g.c.plan?` Dein Ziel: ${de(g.c.plan.gw,1)} kg bis ${lang(g.c.plan.by)}.`:''))+(g.c?` Zum Halten bräuchtest du etwa ${de(g.c.tdee)} kcal.`:''):'Die App rechnet ihn aus Größe, Gewicht, Alter und Aktivität. Du kannst den Wert jederzeit ändern.'}</p><p class="hint" style="margin:6px 0 0">${w===LOCAL?'Du bist nicht angemeldet. Der Wert gilt nur auf diesem Handy.':`Gilt nur für ${esc(w)}.`}</p>${F('open|profile',g.kcal?'Ziel und Angaben ändern':'Kalorienbedarf berechnen','btn main')}</div>`;
+    return `<div class="sec" style="margin-top:6px"><h2>Mein Kalorienbedarf</h2></div><div class="card"><b>${g.kcal?de(g.kcal)+' kcal pro Tag':'Noch nicht eingerichtet'}</b><p class="hint" style="margin:4px 0 0">${g.kcal?(g.man?'Von dir selbst festgelegt.':(g.c.useM?'Berechnet aus deinem gemessenen Verbrauch.':'Berechnet aus deinen Angaben und deinem aktuellen Gewicht.')+(g.c.plan?` Dein Ziel: ${de(g.c.plan.gw,1)} kg bis ${lang(g.c.plan.by)}.`:''))+(g.c?` Zum Halten bräuchtest du etwa ${de(g.c.tdee)} kcal.`:''):'Die App rechnet ihn aus Größe, Gewicht, Alter und Aktivität. Du kannst den Wert jederzeit ändern.'}</p><p class="hint" style="margin:6px 0 0">${w===LOCAL?'Du bist nicht angemeldet. Der Wert gilt nur auf diesem Handy.':`Gilt nur für ${esc(w)}.`}</p>${F('open|profile',g.kcal?'Ziel und Angaben ändern':'Kalorienbedarf berechnen','btn main')}</div>`;
   }
 
   /* ---------- Fenster ---------- */
@@ -509,7 +511,7 @@ const Fit=(()=>{
   // Startpunkt des Zeitplans: nur bei neuem Ziel neu setzen
   function anchor(p,w){const o=prof(),keep=p.by&&o.by===p.by&&num(o.gw)===p.gw&&o.goal===p.goal&&o.from&&num(o.w0)>0;return Object.assign(p,keep?{from:o.from,w0:o.w0}:p.by&&p.gw?{from:today(),w0:w}:{from:'',w0:0})}
   function calcView(){
-    const w=nv('fp-w',30,350),p=anchor(formProf(),w),me=measured(p),c=calc(p,w,me.ok?me:null),e=$('fp-calc');if(!e)return;
+    const w=nv('fp-w',30,350),tw=trendW(w),p=anchor(formProf(),tw),me=measured(p),c=calc(p,tw,me.ok?me:null),e=$('fp-calc');if(!e)return;
     if(!c){e.innerHTML='<small>Mit Geburtsjahr, Größe und Gewicht rechne ich dein Ziel aus.</small>';return}
     const row=(l,v,x='')=>`<div class="fcr ${x}"><span>${l}</span><b>${v}</b></div>`;
     e.innerHTML=`<small>${p.man?'Dein eigener Wert':'So viel darfst du am Tag essen'}</small><b>${de(p.man||c.target)} kcal</b>
@@ -537,7 +539,7 @@ const Fit=(()=>{
     else if(a==='date'){date=addDays(date,+v);if(date>today())date=today();render()}
     else if(a==='day'){if(v<=today()){date=v;window.scrollTo(0,0);render()}}
     else if(a==='by'){$('fp-by').value=+v?addDays(today(),+v*7):'';calcView()}
-    else if(a==='replan'){const w=curW();if(w)edit('profile',o=>{o.from=today();o.w0=w});render();toast('Plan ab heute neu berechnet',true)}
+    else if(a==='replan'){const w=trendW();if(w)edit('profile',o=>{o.from=today();o.w0=w});render();toast('Plan ab heute neu berechnet',true)}
     else if(a==='open')open(v,v==='move'?{t:'Krafttraining'}:{});
     else if(a==='movequick'){const[t,m]=v.split('|');addMove(t,+m)}
     else if(a==='movedel'){const d=date,old=(day(d).move||[]).find(x=>String(x.id)===v);if(!old)return;editDay(d,o=>{o.move=o.move.filter(x=>String(x.id)!==v)});render();toastUndo('Entfernt',()=>editDay(d,o=>{o.move=(o.move||[]).concat(old)}))}
@@ -576,9 +578,9 @@ const Fit=(()=>{
     if(k==='move'){const t=val('fit-n')||'Training',m=Math.round(num(val('fit-min')));if(!(m>0&&m<=1440)){toast('Bitte die Minuten eintragen.',true);return}const sp=Coach.spOf(t),km=sp?Train.X.toKm(sp,val('fit-km')):0;addMove(t.slice(0,60),m,km);return}
     else if(k==='own'){const c=num(val('fo-k'),-1);if(!(c>=0&&c<=950)){toast('Bitte die Kalorien pro 100 g eintragen (0 bis 950).',true);return}settings.nut=cleanNut(Object.assign({},own(),{[nutNorm(sh.n)]:[c,nv('fo-p',0,100),nv('fo-c',0,100),nv('fo-f',0,100),nv('fo-g',0,5000)]}));saveC()}
     else if(k==='profile'){
-      const w=nv('fp-w',30,350),p=anchor(formProf(),w);
+      const w=nv('fp-w',30,350),tw=trendW(w),p=anchor(formProf(),tw);
       if(p.by&&p.by<=today()){toast('Das Zieldatum muss in der Zukunft liegen.',true);return}
-      if(!p.man&&!calc(p,w)){toast('Bitte Geburtsjahr, Größe und Gewicht prüfen.',true);return}
+      if(!p.man&&!calc(p,tw)){toast('Bitte Geburtsjahr, Größe und Gewicht prüfen.',true);return}
       const extra={glass:num(val('fp-glass'),250),water:Math.round(nv('fp-water',.5,8)*1000)||2000,move:Math.round(nv('fp-move',10,3000))||150,colaMl:Math.round(nv('fp-cola',1,10000)),colaZero:val('fp-zero')==='1'};
       const old=curW();edit('profile',o=>Object.assign(o,p,extra));
       if(w&&w!==old)editDay(today(),o=>{o.w=r1(w)});
