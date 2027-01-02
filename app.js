@@ -342,7 +342,7 @@ function renderMore(){
   if(backupText)h+=`<textarea id="btext" readonly aria-label="Sicherung als Text">${esc(backupText)}</textarea>`;
   h+=`</div>`;
   if(hasLegacy())h+=`<div class="sec"><h2>Ausgeblendet</h2></div><div class="card"><p class="hint" style="margin:0">Aufgaben, Gewohnheiten, Notizen, Projekte und Rückblicke sind ausgeblendet. Deine früheren Einträge bleiben erhalten und stecken in jeder Sicherung.</p></div>`;
-  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 74</p>`;
+  h+=`<p class="meta" style="justify-content:center;margin-top:26px">Mein Alltag · Essen, Einkauf und Fitness · Version 75</p>`;
   $('view').innerHTML=h;
 }
 
@@ -1040,7 +1040,7 @@ $('b-file').addEventListener('change',async e=>{
 });
 $('fitform').addEventListener('change',e=>Train.change(e.target));
 $('fitform').addEventListener('submit',e=>{e.preventDefault();Fit.submit()});
-$('view').addEventListener('pointermove',Fit.hover);$('view').addEventListener('pointerdown',Fit.hover);
+$('view').addEventListener('pointermove',Fit.hover);$('view').addEventListener('pointerdown',Fit.hover);$('fitform').addEventListener('pointermove',Fit.hover);$('fitform').addEventListener('pointerdown',Fit.hover);
 $('sugform').addEventListener('submit',e=>{e.preventDefault();const n=sugN,c=new Set(sugCu),mr=sugMin,mn=sugMain;closeSheet();suggestWeek(n,c,mr,mn)});
 document.addEventListener('submit',async e=>{
   if(e.target.id!=='syform')return;
